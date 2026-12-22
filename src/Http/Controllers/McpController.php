@@ -2,21 +2,229 @@
 
 namespace Mcn\AgentSdk\Http\Controllers;
 
+use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Mcn\AgentSdk\Http\JsonRpcError;
+use Mcn\AgentSdk\Tools\RegisteredTool;
+use Mcn\AgentSdk\Tools\ToolExecutionException;
+use Mcn\AgentSdk\Tools\ToolExecutor;
+use Mcn\AgentSdk\Tools\ToolRegistry;
 
 class McpController
 {
+    public const SUPPORTED_PROTOCOL_VERSION = '1';
+    public const IDEMPOTENCY_TTL_SECONDS = 86400;
+
+    public function __construct(
+        protected ToolRegistry $registry,
+        protected ToolExecutor $executor,
+    ) {
+    }
+
     public function handle(Request $request): JsonResponse
     {
+        $rpcId = $request->input('id');
+        $method = (string) $request->input('method', '');
+        $params = $request->input('params', []);
+        if (!is_array($params)) {
+            $params = [];
+        }
+
+        $headerVersion = $request->header('MCN-Protocol-Version');
+        if ($headerVersion !== null && (string) $headerVersion !== self::SUPPORTED_PROTOCOL_VERSION) {
+            return JsonRpcError::response($rpcId, 'unsupported_protocol_version', 'Unsupported MCN protocol version');
+        }
+
+        return match ($method) {
+            'initialize' => $this->handleInitialize($rpcId, $params),
+            'tools/list' => $this->handleToolsList($rpcId),
+            'tools/call' => $this->handleToolsCall($request, $rpcId, $params),
+            default => JsonRpcError::response($rpcId, 'not_found', 'Unknown JSON-RPC method'),
+        };
+    }
+
+    protected function handleInitialize(mixed $rpcId, array $params): JsonResponse
+    {
+        $requestedVersion = $params['protocolVersion'] ?? null;
+        if ($requestedVersion !== null && (string) $requestedVersion !== self::SUPPORTED_PROTOCOL_VERSION) {
+            return JsonRpcError::response($rpcId, 'unsupported_protocol_version', 'Unsupported MCN protocol version');
+        }
+
         return response()->json([
             'jsonrpc' => '2.0',
-            'id' => $request->input('id'),
-            'error' => [
-                'code' => -32601,
-                'message' => 'Not implemented yet',
-                'data' => ['code' => 'internal'],
+            'id' => $rpcId,
+            'result' => [
+                'protocolVersion' => self::SUPPORTED_PROTOCOL_VERSION,
+                'capabilities' => [
+                    'tools' => (object) [],
+                ],
+                'serverInfo' => [
+                    'name' => 'mcn-agent-sdk-laravel',
+                    'version' => '1.0.0',
+                ],
             ],
-        ], 501);
+        ]);
+    }
+
+    protected function handleToolsList(mixed $rpcId): JsonResponse
+    {
+        $tools = array_map(
+            fn (RegisteredTool $tool) => $tool->toMcpDefinition(),
+            array_values($this->registry->all())
+        );
+
+        return response()->json([
+            'jsonrpc' => '2.0',
+            'id' => $rpcId,
+            'result' => [
+                'tools' => $tools,
+                'toolsetVersion' => $this->registry->toolsetVersion(),
+            ],
+        ]);
+    }
+
+    protected function handleToolsCall(Request $request, mixed $rpcId, array $params): JsonResponse
+    {
+        $toolName = (string) ($params['name'] ?? '');
+        $tool = $this->registry->find($toolName);
+
+        if ($tool === null) {
+            return JsonRpcError::response($rpcId, 'not_found', "Tool '{$toolName}' not found");
+        }
+
+        $arguments = $params['arguments'] ?? [];
+        if (!is_array($arguments)) {
+            return JsonRpcError::response($rpcId, 'invalid_arguments', 'Arguments must be an object');
+        }
+
+        $meta = is_array($params['_meta'] ?? null) ? $params['_meta'] : [];
+        $idempotencyKey = isset($meta['idempotencyKey']) && is_string($meta['idempotencyKey']) && $meta['idempotencyKey'] !== ''
+            ? $meta['idempotencyKey']
+            : null;
+
+        $user = $request->attributes->get('mcn.user');
+        $cache = $this->resolveCache();
+
+        if ($tool->isWriteLike() && $idempotencyKey !== null) {
+            $hash = sha1($tool->name . ':' . $idempotencyKey);
+            $resultKey = "mcn:idem:result:{$hash}";
+            $lockKey = "mcn:idem:lock:{$hash}";
+
+            $cached = $cache->get($resultKey);
+            if (is_array($cached)) {
+                $cached['_meta'] = array_merge($cached['_meta'] ?? [], [
+                    'idempotentReplay' => true,
+                ]);
+
+                return response()->json([
+                    'jsonrpc' => '2.0',
+                    'id' => $rpcId,
+                    'result' => $cached,
+                ]);
+            }
+
+            $timeout = max(1, (int) config('mcn.handler_timeout', 25));
+            if (!$cache->add($lockKey, 1, $timeout + 10)) {
+                return JsonRpcError::response($rpcId, 'conflict', 'Request with this idempotencyKey is already in progress');
+            }
+
+            try {
+                $result = $this->executeWithLimits($tool, $arguments, $user);
+                $cache->put($resultKey, $result, self::IDEMPOTENCY_TTL_SECONDS);
+
+                return response()->json([
+                    'jsonrpc' => '2.0',
+                    'id' => $rpcId,
+                    'result' => $result,
+                ]);
+            } catch (ToolExecutionException $e) {
+                return JsonRpcError::response($rpcId, $e->errorCode, $e->getMessage());
+            } finally {
+                $cache->forget($lockKey);
+            }
+        }
+
+        try {
+            $result = $this->executeWithLimits($tool, $arguments, $user);
+
+            return response()->json([
+                'jsonrpc' => '2.0',
+                'id' => $rpcId,
+                'result' => $result,
+            ]);
+        } catch (ToolExecutionException $e) {
+            return JsonRpcError::response($rpcId, $e->errorCode, $e->getMessage());
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function executeWithLimits(RegisteredTool $tool, array $arguments, mixed $user): array
+    {
+        $timeout = max(1, (int) config('mcn.handler_timeout', 25));
+        $maxBytes = max(1024, (int) config('mcn.max_result_bytes', 102400));
+
+        $start = microtime(true);
+        $usePcntl = function_exists('pcntl_async_signals') && function_exists('pcntl_signal') && function_exists('pcntl_alarm');
+
+        if ($usePcntl) {
+            pcntl_async_signals(true);
+            pcntl_signal(SIGALRM, static function () {
+                throw ToolExecutionException::timeout();
+            });
+            pcntl_alarm($timeout);
+        }
+
+        try {
+            $raw = $this->executor->execute($tool, $arguments, $user);
+        } finally {
+            if ($usePcntl) {
+                pcntl_alarm(0);
+                pcntl_signal(SIGALRM, SIG_DFL);
+            }
+        }
+
+        if ((microtime(true) - $start) > $timeout) {
+            throw ToolExecutionException::timeout();
+        }
+
+        $result = $this->formatResult($raw);
+        $encoded = json_encode($result, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if ($encoded === false || strlen($encoded) > $maxBytes) {
+            throw ToolExecutionException::resultTooLarge();
+        }
+
+        return $result;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function formatResult(mixed $raw): array
+    {
+        if (is_array($raw) && isset($raw['content']) && is_array($raw['content'])) {
+            return $raw;
+        }
+
+        $text = is_string($raw)
+            ? $raw
+            : json_encode($raw, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        return [
+            'content' => [
+                [
+                    'type' => 'text',
+                    'text' => (string) $text,
+                ],
+            ],
+        ];
+    }
+
+    protected function resolveCache(): CacheRepository
+    {
+        $store = config('mcn.cache_store');
+        return app('cache')->store($store ?: null);
     }
 }
