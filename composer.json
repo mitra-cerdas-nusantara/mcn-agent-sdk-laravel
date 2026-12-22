@@ -2,7 +2,7 @@
   "name": "mcn/agent-sdk",
   "description": "Laravel SDK for MCN Agent (MCN-Signed MCP)",
   "type": "library",
-  "license": "MIT",
+  "license": "proprietary",
   "require": {
     "php": "^8.2",
     "ext-json": "*",
