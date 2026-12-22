@@ -47,6 +47,28 @@ class JwkConverter
             . "-----END PUBLIC KEY-----\n";
     }
 
+    public static function ecPrivateJwkToPem(array $jwk): string
+    {
+        if (($jwk['kty'] ?? null) !== 'EC' || ($jwk['crv'] ?? null) !== 'P-256') {
+            throw new \RuntimeException('Unsupported JWK key type or curve');
+        }
+
+        $d = str_pad(self::base64UrlDecode((string) ($jwk['d'] ?? '')), 32, "\x00", STR_PAD_LEFT);
+        $x = str_pad(self::base64UrlDecode((string) ($jwk['x'] ?? '')), 32, "\x00", STR_PAD_LEFT);
+        $y = str_pad(self::base64UrlDecode((string) ($jwk['y'] ?? '')), 32, "\x00", STR_PAD_LEFT);
+
+        $body = "\x02\x01\x01"
+            . "\x04\x20" . $d
+            . "\xa0\x0a\x06\x08\x2a\x86\x48\xce\x3d\x03\x01\x07"
+            . "\xa1\x44\x03\x42\x00\x04" . $x . $y;
+
+        $der = "\x30" . chr(strlen($body)) . $body;
+
+        return "-----BEGIN EC PRIVATE KEY-----\n"
+            . chunk_split(base64_encode($der), 64, "\n")
+            . "-----END EC PRIVATE KEY-----\n";
+    }
+
     /**
      * Convert 64-byte IEEE-P1363 (r || s) ECDSA signature to ASN.1 DER for OpenSSL.
      */

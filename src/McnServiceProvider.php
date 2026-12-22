@@ -7,6 +7,8 @@ use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
 use Mcn\AgentSdk\Auth\JwksProvider;
 use Mcn\AgentSdk\Auth\TokenVerifier;
+use Mcn\AgentSdk\Auth\UserResolver;
+use Mcn\AgentSdk\Http\Middleware\VerifyMcnToken;
 use Mcn\AgentSdk\Tools\ToolRegistry;
 
 class McnServiceProvider extends ServiceProvider
@@ -41,6 +43,9 @@ class McnServiceProvider extends ServiceProvider
                 (string) ($config['issuer'] ?? ''),
                 (string) ($config['audience'] ?? ''),
             );
+        });
+        $this->app->singleton(UserResolver::class, function ($app) {
+            return new UserResolver($app);
         });
     }
 
@@ -78,10 +83,12 @@ class McnServiceProvider extends ServiceProvider
     {
         /** @var Router $router */
         $router = $this->app['router'];
+        $router->aliasMiddleware('mcn.verify', VerifyMcnToken::class);
         $prefix = trim((string) $this->app['config']->get('mcn.route_prefix', 'mcn'), '/');
 
         $router->prefix($prefix)->group(function (Router $router) {
             $router->post('/mcp', [Http\Controllers\McpController::class, 'handle'])
+                ->middleware('mcn.verify')
                 ->name('mcn.mcp');
 
             $router->get('/token', [Http\Controllers\HostTokenController::class, 'issue'])
