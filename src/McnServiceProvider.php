@@ -2,8 +2,11 @@
 
 namespace Mcn\AgentSdk;
 
+use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
+use Mcn\AgentSdk\Auth\JwksProvider;
+use Mcn\AgentSdk\Auth\TokenVerifier;
 use Mcn\AgentSdk\Tools\ToolRegistry;
 
 class McnServiceProvider extends ServiceProvider
@@ -17,6 +20,34 @@ class McnServiceProvider extends ServiceProvider
         });
 
         $this->app->alias(ToolRegistry::class, 'mcn');
+
+        $this->app->singleton(JwksProvider::class, function ($app) {
+            $config = $app['config']->get('mcn', []);
+            $issuer = rtrim((string) ($config['issuer'] ?? ''), '/');
+            $jwksUri = $config['jwks_uri'] ?: ($issuer !== '' ? "{$issuer}/.well-known/mcn-sdk-jwks.json" : '');
+
+            return new JwksProvider(
+                $this->resolveCache($app),
+                (string) $jwksUri,
+            );
+        });
+
+        $this->app->singleton(TokenVerifier::class, function ($app) {
+            $config = $app['config']->get('mcn', []);
+
+            return new TokenVerifier(
+                $app->make(JwksProvider::class),
+                $this->resolveCache($app),
+                (string) ($config['issuer'] ?? ''),
+                (string) ($config['audience'] ?? ''),
+            );
+        });
+    }
+
+    protected function resolveCache($app): CacheRepository
+    {
+        $store = $app['config']->get('mcn.cache_store');
+        return $app['cache']->store($store ?: null);
     }
 
     public function boot(): void

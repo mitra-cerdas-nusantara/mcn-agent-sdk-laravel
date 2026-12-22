@@ -1,0 +1,85 @@
+<?php
+
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Mcn\AgentSdk\Auth\JwksProvider;
+use Mcn\AgentSdk\Auth\TokenVerificationException;
+use Mcn\AgentSdk\Auth\TokenVerifier;
+
+test('verifies all 15 conformance vectors in sdk/conformance/vectors.json', function () {
+    $vectorsPath = realpath(__DIR__ . '/../../../conformance/vectors.json');
+    $keysPath = realpath(__DIR__ . '/../../../conformance/keys.json');
+
+    expect($vectorsPath)->not->toBeFalse();
+    expect($keysPath)->not->toBeFalse();
+
+    $data = json_decode(file_get_contents($vectorsPath), true);
+
+    $jwks = new JwksProvider(Cache::store('array'), $keysPath);
+    $verifier = new TokenVerifier(
+        jwks: $jwks,
+        cache: Cache::store('array'),
+        issuer: $data['issuer'],
+        audience: $data['audience'],
+    );
+
+    foreach ($data['vectors'] as $vector) {
+        if ($vector['expect'] === 'ok') {
+            $result = $verifier->verify($vector['token'], $vector['method'], (int) $vector['now']);
+            expect($result['claims']['iss'])->toBe($data['issuer']);
+        } else {
+            $caught = null;
+            try {
+                $verifier->verify($vector['token'], $vector['method'], (int) $vector['now']);
+            } catch (TokenVerificationException $e) {
+                $caught = $e;
+            }
+
+            expect($caught)->toBeInstanceOf(TokenVerificationException::class, "Vector {$vector['name']} should fail");
+            expect($caught->errorCode)->toBe($vector['expect'], "Vector {$vector['name']} expected {$vector['expect']}");
+        }
+    }
+});
+
+test('rejects replayed jti on second verification', function () {
+    $vectorsPath = realpath(__DIR__ . '/../../../conformance/vectors.json');
+    $keysPath = realpath(__DIR__ . '/../../../conformance/keys.json');
+    $data = json_decode(file_get_contents($vectorsPath), true);
+    $validUser = $data['vectors'][0];
+
+    $cache = Cache::store('array');
+    $verifier = new TokenVerifier(
+        jwks: new JwksProvider($cache, $keysPath),
+        cache: $cache,
+        issuer: $data['issuer'],
+        audience: $data['audience'],
+    );
+
+    $verifier->verify($validUser['token'], $validUser['method'], (int) $validUser['now'], true);
+
+    expect(fn () => $verifier->verify($validUser['token'], $validUser['method'], (int) $validUser['now'], true))
+        ->toThrow(TokenVerificationException::class, 'JWT jti replay detected');
+});
+
+test('jwks provider caches for 10m and falls back to 24h cache when unreachable', function () {
+    $keysPath = realpath(__DIR__ . '/../../../conformance/keys.json');
+    $keysData = json_decode(file_get_contents($keysPath), true);
+
+    Http::fakeSequence()
+        ->push($keysData['jwks'], 200)
+        ->push('', 500);
+
+    $cache = Cache::store('array');
+    $provider = new JwksProvider($cache, 'https://mcn.example.test/.well-known/mcn-sdk-jwks.json');
+
+    $first = $provider->getKeys();
+    expect($first)->toHaveCount(2);
+
+    // Clear fresh cache to force refetch, which fails (500) and should fall back to 24h cache
+    $reflection = new ReflectionMethod($provider, 'cacheKey');
+    $freshKey = $reflection->invoke($provider, 'fresh');
+    $cache->forget($freshKey);
+
+    $fallback = $provider->getKeys();
+    expect($fallback)->toHaveCount(2);
+});
