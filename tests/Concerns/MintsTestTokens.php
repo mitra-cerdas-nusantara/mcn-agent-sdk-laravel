@@ -9,7 +9,7 @@ trait MintsTestTokens
 {
     protected function createTestKeyPair(string $kid = 'test-1'): array
     {
-        $keysPath = realpath(__DIR__ . '/../../../conformance/keys.json');
+        $keysPath = realpath(__DIR__ . '/../../conformance/keys.json');
         $data = json_decode(file_get_contents($keysPath), true);
         $privJwk = $data['privateKeys'][$kid] ?? $data['privateKeys']['test-1'];
 

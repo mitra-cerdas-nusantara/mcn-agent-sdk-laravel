@@ -1,0 +1,47 @@
+{
+  "_warning": "TEST ONLY - DO NOT USE IN PRODUCTION",
+  "jwks": {
+    "keys": [
+      {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "165aCkSDsWapJxGTMAHfQlHgD0-lDsdV5QaFRckEmEI",
+        "y": "7HCssjROtYmoTtuXOiECfwHXokJE8V_h_yb0mjz47F0",
+        "kid": "test-1",
+        "use": "sig",
+        "alg": "ES256"
+      },
+      {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "uVZpRrV29oaj8XdwiQFEwWRMZ-RZRPI5SOshFCWiM88",
+        "y": "Pivz5zb1Ky2e0RCGb_V6aWy57fh37m_ReSwSj021F-U",
+        "kid": "test-2",
+        "use": "sig",
+        "alg": "ES256"
+      }
+    ]
+  },
+  "privateKeys": {
+    "test-1": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "165aCkSDsWapJxGTMAHfQlHgD0-lDsdV5QaFRckEmEI",
+      "y": "7HCssjROtYmoTtuXOiECfwHXokJE8V_h_yb0mjz47F0",
+      "d": "rPSsPiPHxPX-DXbaK7p6KXNGRIecBNCFmv7Az_y3VXc",
+      "kid": "test-1",
+      "use": "sig",
+      "alg": "ES256"
+    },
+    "test-2": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "uVZpRrV29oaj8XdwiQFEwWRMZ-RZRPI5SOshFCWiM88",
+      "y": "Pivz5zb1Ky2e0RCGb_V6aWy57fh37m_ReSwSj021F-U",
+      "d": "-vgibVHJzhqWjJFqblZXzJXti75jy2IAZ0nQ6xhWIEM",
+      "kid": "test-2",
+      "use": "sig",
+      "alg": "ES256"
+    }
+  }
+}

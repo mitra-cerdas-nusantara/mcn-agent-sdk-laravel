@@ -22,7 +22,7 @@ class WorkbenchServiceProvider extends ServiceProvider
     {
         Gate::policy(Submission::class, SubmissionPolicy::class);
 
-        $keysPath = realpath(__DIR__ . '/../../../../conformance/keys.json');
+        $keysPath = realpath(__DIR__ . '/../../../conformance/keys.json');
         config()->set('auth.providers.users.model', User::class);
         config()->set('mcn.issuer', env('MCN_ISSUER', 'https://mcn.example.test'));
         config()->set('mcn.audience', env('MCN_AUDIENCE', 'http://127.0.0.1:8099/mcn/mcp'));

@@ -6,9 +6,9 @@ use Mcn\AgentSdk\Auth\JwksProvider;
 use Mcn\AgentSdk\Auth\TokenVerificationException;
 use Mcn\AgentSdk\Auth\TokenVerifier;
 
-test('verifies all 15 conformance vectors in sdk/conformance/vectors.json', function () {
-    $vectorsPath = realpath(__DIR__ . '/../../../conformance/vectors.json');
-    $keysPath = realpath(__DIR__ . '/../../../conformance/keys.json');
+test('verifies all 15 conformance vectors in conformance/vectors.json', function () {
+    $vectorsPath = realpath(__DIR__ . '/../../conformance/vectors.json');
+    $keysPath = realpath(__DIR__ . '/../../conformance/keys.json');
 
     expect($vectorsPath)->not->toBeFalse();
     expect($keysPath)->not->toBeFalse();
@@ -42,8 +42,8 @@ test('verifies all 15 conformance vectors in sdk/conformance/vectors.json', func
 });
 
 test('rejects replayed jti on second verification', function () {
-    $vectorsPath = realpath(__DIR__ . '/../../../conformance/vectors.json');
-    $keysPath = realpath(__DIR__ . '/../../../conformance/keys.json');
+    $vectorsPath = realpath(__DIR__ . '/../../conformance/vectors.json');
+    $keysPath = realpath(__DIR__ . '/../../conformance/keys.json');
     $data = json_decode(file_get_contents($vectorsPath), true);
     $validUser = $data['vectors'][0];
 
@@ -62,7 +62,7 @@ test('rejects replayed jti on second verification', function () {
 });
 
 test('jwks provider caches for 10m and falls back to 24h cache when unreachable', function () {
-    $keysPath = realpath(__DIR__ . '/../../../conformance/keys.json');
+    $keysPath = realpath(__DIR__ . '/../../conformance/keys.json');
     $keysData = json_decode(file_get_contents($keysPath), true);
 
     Http::fakeSequence()
