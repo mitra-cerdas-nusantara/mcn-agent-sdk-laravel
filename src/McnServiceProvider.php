@@ -61,6 +61,13 @@ class McnServiceProvider extends ServiceProvider
             $this->publishes([
                 __DIR__ . '/../config/mcn.php' => config_path('mcn.php'),
             ], 'mcn-config');
+
+            $this->commands([
+                Console\InstallCommand::class,
+                Console\KeysCommand::class,
+                Console\ToolsCommand::class,
+                Console\DoctorCommand::class,
+            ]);
         }
 
         $this->registerLoggingChannel();
