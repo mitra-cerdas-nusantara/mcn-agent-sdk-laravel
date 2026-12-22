@@ -6,6 +6,7 @@ use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Mcn\AgentSdk\Http\JsonRpcError;
+use Mcn\AgentSdk\Logging\McnAuditLogger;
 use Mcn\AgentSdk\Tools\RegisteredTool;
 use Mcn\AgentSdk\Tools\ToolExecutionException;
 use Mcn\AgentSdk\Tools\ToolExecutor;
@@ -19,6 +20,7 @@ class McpController
     public function __construct(
         protected ToolRegistry $registry,
         protected ToolExecutor $executor,
+        protected McnAuditLogger $logger,
     ) {
     }
 
@@ -86,19 +88,28 @@ class McpController
 
     protected function handleToolsCall(Request $request, mixed $rpcId, array $params): JsonResponse
     {
+        $start = microtime(true);
         $toolName = (string) ($params['name'] ?? '');
+        $auth = $request->attributes->get('mcn.auth', []);
+        $claims = is_array($auth['claims'] ?? null) ? $auth['claims'] : [];
+        $meta = is_array($params['_meta'] ?? null) ? $params['_meta'] : [];
+
+        $rid = (string) ($meta['requestId'] ?? $request->header('MCN-Request-Id') ?? $claims['rid'] ?? $rpcId ?? '');
+        $sub = isset($claims['sub']) ? (string) $claims['sub'] : null;
+
         $tool = $this->registry->find($toolName);
 
         if ($tool === null) {
+            $this->logger->logToolCall($rid, $sub, $toolName, 'read', [], 'not_found', (microtime(true) - $start) * 1000);
             return JsonRpcError::response($rpcId, 'not_found', "Tool '{$toolName}' not found");
         }
 
         $arguments = $params['arguments'] ?? [];
         if (!is_array($arguments)) {
+            $this->logger->logToolCall($rid, $sub, $toolName, $tool->risk(), [], 'invalid_arguments', (microtime(true) - $start) * 1000);
             return JsonRpcError::response($rpcId, 'invalid_arguments', 'Arguments must be an object');
         }
 
-        $meta = is_array($params['_meta'] ?? null) ? $params['_meta'] : [];
         $idempotencyKey = isset($meta['idempotencyKey']) && is_string($meta['idempotencyKey']) && $meta['idempotencyKey'] !== ''
             ? $meta['idempotencyKey']
             : null;
@@ -117,6 +128,8 @@ class McpController
                     'idempotentReplay' => true,
                 ]);
 
+                $this->logger->logToolCall($rid, $sub, $toolName, $tool->risk(), $arguments, 'replayed', (microtime(true) - $start) * 1000);
+
                 return response()->json([
                     'jsonrpc' => '2.0',
                     'id' => $rpcId,
@@ -126,12 +139,14 @@ class McpController
 
             $timeout = max(1, (int) config('mcn.handler_timeout', 25));
             if (!$cache->add($lockKey, 1, $timeout + 10)) {
+                $this->logger->logToolCall($rid, $sub, $toolName, $tool->risk(), $arguments, 'conflict', (microtime(true) - $start) * 1000);
                 return JsonRpcError::response($rpcId, 'conflict', 'Request with this idempotencyKey is already in progress');
             }
 
             try {
                 $result = $this->executeWithLimits($tool, $arguments, $user);
                 $cache->put($resultKey, $result, self::IDEMPOTENCY_TTL_SECONDS);
+                $this->logger->logToolCall($rid, $sub, $toolName, $tool->risk(), $arguments, 'ok', (microtime(true) - $start) * 1000);
 
                 return response()->json([
                     'jsonrpc' => '2.0',
@@ -139,6 +154,7 @@ class McpController
                     'result' => $result,
                 ]);
             } catch (ToolExecutionException $e) {
+                $this->logger->logToolCall($rid, $sub, $toolName, $tool->risk(), $arguments, $e->errorCode, (microtime(true) - $start) * 1000);
                 return JsonRpcError::response($rpcId, $e->errorCode, $e->getMessage());
             } finally {
                 $cache->forget($lockKey);
@@ -147,6 +163,7 @@ class McpController
 
         try {
             $result = $this->executeWithLimits($tool, $arguments, $user);
+            $this->logger->logToolCall($rid, $sub, $toolName, $tool->risk(), $arguments, 'ok', (microtime(true) - $start) * 1000);
 
             return response()->json([
                 'jsonrpc' => '2.0',
@@ -154,6 +171,7 @@ class McpController
                 'result' => $result,
             ]);
         } catch (ToolExecutionException $e) {
+            $this->logger->logToolCall($rid, $sub, $toolName, $tool->risk(), $arguments, $e->errorCode, (microtime(true) - $start) * 1000);
             return JsonRpcError::response($rpcId, $e->errorCode, $e->getMessage());
         }
     }

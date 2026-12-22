@@ -82,6 +82,7 @@ class McnServiceProvider extends ServiceProvider
                 'driver' => 'single',
                 'path' => storage_path('logs/mcn.log'),
                 'level' => 'info',
+                'formatter' => \Monolog\Formatter\JsonFormatter::class,
             ]);
         }
     }
