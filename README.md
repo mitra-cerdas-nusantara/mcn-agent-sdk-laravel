@@ -2,6 +2,8 @@
 
 Package Laravel resmi untuk menyambungkan aplikasi tenant ke **MCN Agent** melalui protokol **MCN-Signed MCP** (`docs/sdk-protocol.md`).
 
+> **Panduan lengkap langkah demi langkah:** lihat [`docs/sdk-laravel-quickstart.md`](../../docs/sdk-laravel-quickstart.md).
+
 ## Instalasi
 
 ```bash
