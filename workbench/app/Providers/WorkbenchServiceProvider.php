@@ -6,6 +6,7 @@ use Illuminate\Auth\GenericUser;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Mcn\AgentSdk\Auth\BotPrincipal;
 use Mcn\AgentSdk\Facades\Mcn;
 use Workbench\App\Models\Submission;
 use Workbench\App\Models\User;
@@ -66,9 +67,12 @@ class WorkbenchServiceProvider extends ServiceProvider
             ->describe('Cek status pengajuan berdasarkan kode. Pakai saat user menanyakan progres pengajuannya.')
             ->param('kode', 'string', 'Kode pengajuan, contoh KJ-2026-001')
             ->risk('read')
+            ->allowBot()
             ->handle(function (array $args, $user) {
                 $submission = Submission::where('code', $args['kode'])->firstOrFail();
-                Gate::forUser($user)->authorize('view', $submission);
+                if (!$user instanceof BotPrincipal) {
+                    Gate::forUser($user)->authorize('view', $submission);
+                }
 
                 return $submission->only('code', 'status');
             });
@@ -89,6 +93,7 @@ class WorkbenchServiceProvider extends ServiceProvider
             ->describe('Mencatat eksekusi tulis sekali untuk uji idempotency dan jti.')
             ->param('key', 'string', 'Kunci unik eksekusi')
             ->risk('write')
+            ->allowBot()
             ->handle(function (array $args) {
                 $countKey = 'workbench:write_once:' . $args['key'];
                 $count = Cache::store(config('mcn.cache_store', 'file'))->increment($countKey);

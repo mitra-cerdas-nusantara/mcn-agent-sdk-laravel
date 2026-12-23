@@ -14,6 +14,7 @@ class ToolBuilder
     protected string $risk = 'write';
     protected ?bool $idempotent = null;
     protected string $version = '1.0.0';
+    protected bool $allowBot = false;
 
     public function __construct(
         protected ToolRegistry $registry,
@@ -59,6 +60,13 @@ class ToolBuilder
         return $this;
     }
 
+    /** Lets an MCN bot run this tool without a tenant user. Off by default. */
+    public function allowBot(bool $allow = true): self
+    {
+        $this->allowBot = $allow;
+        return $this;
+    }
+
     public function handle(callable $handler): RegisteredTool
     {
         $schema = [
@@ -78,6 +86,7 @@ class ToolBuilder
                 'risk' => $this->risk,
                 'idempotent' => $this->idempotent ?? ($this->risk === 'read'),
                 'version' => $this->version,
+                'bot' => $this->allowBot,
             ],
             handler: Closure::fromCallable($handler),
         );

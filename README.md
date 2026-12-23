@@ -91,6 +91,36 @@ php artisan mcn:tools
 php artisan mcn:tools --run=cek_status_pengajuan --as=1 --args='{"kode":"KJ-2026-001"}'
 ```
 
+## Tool untuk chat platform
+
+Anggota tim MCN yang chat di dashboard tidak punya akun di aplikasi Anda. Panggilan mereka datang sebagai bot, dan SDK menolaknya dengan `forbidden` kecuali tool ditandai `allowBot()` (untuk kelas `McnTool`, override `allowBot()` agar mengembalikan `true`).
+
+```php
+use Illuminate\Support\Facades\Gate;
+use Mcn\AgentSdk\Auth\BotPrincipal;
+
+Mcn::tool('cek_status_pengajuan')
+    ->describe('Cek status pengajuan berdasarkan kode.')
+    ->param('kode', 'string', 'Kode pengajuan')
+    ->risk('read')
+    ->allowBot()
+    ->handle(function (array $args, User|BotPrincipal $user) {
+        $submission = Submission::where('code', $args['kode'])->firstOrFail();
+
+        if (! $user instanceof BotPrincipal) {
+            Gate::forUser($user)->authorize('view', $submission);
+        }
+
+        return $submission->only('code', 'status');
+    });
+```
+
+- Semua anggota yang boleh chat dengan bot mendapat akses ke tool yang ditandai `allowBot()`, apa pun jabatannya di aplikasi Anda. Pembatasnya ada di MCN: akses ke bot, tool yang aktif, dan mode persetujuan.
+- `BotPrincipal` menyediakan `id()` (`mcn:bot:<id>`), `name()`, `isBot()`, dan `requestedBy()` (`['id' => ..., 'username' => ...]`, anggota yang meminta). `requestedBy()` hanya untuk catatan, jangan dipakai untuk keputusan izin.
+- Saat bot bertindak, `Auth::user()` dan `Auth::id()` bernilai `null`.
+- Policy, `Gate::before`, atau handler bertipe `User` melempar `TypeError` untuk bot. SDK menjawab `forbidden` dan mencatat `mcn.bot_type_error` di log channel `mcn`.
+- Widget tidak berubah: user yang login tetap diperiksa Policy aplikasi.
+
 ## Menjalankan workbench
 
 Workbench adalah aplikasi Laravel contoh di dalam repo ini. Jalankan lewat skrip, bukan `testbench serve`:
@@ -131,7 +161,7 @@ scripts/serve-workbench.sh          # Windows: .\scripts\serve-workbench.ps1
 node conformance/run.mjs --url http://127.0.0.1:8099/mcn/mcp --jwks conformance/keys.json
 ```
 
-> **Catatan Windows:** `php -S` bawaan di Windows berjalan single-threaded (`PHP_CLI_SERVER_WORKERS` hanya didukung di POSIX), sehingga kasus `idempotency-inflight-conflict` pada suite kesesuaian dapat gagal saat dijalankan terhadap satu proses server (hasil di Windows: 22/23). Untuk mengujinya secara paralel, jalankan suite di Linux/macOS atau WSL.
+> **Catatan Windows:** `php -S` bawaan di Windows berjalan single-threaded (`PHP_CLI_SERVER_WORKERS` hanya didukung di POSIX), sehingga kasus `idempotency-inflight-conflict` pada suite kesesuaian dapat gagal saat dijalankan terhadap satu proses server. Untuk mengujinya secara paralel, jalankan suite di Linux/macOS atau WSL.
 
 ## Kontrak Protokol & Sinkronisasi Suite Kesesuaian
 

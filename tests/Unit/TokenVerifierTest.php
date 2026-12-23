@@ -6,7 +6,7 @@ use Mcn\AgentSdk\Auth\JwksProvider;
 use Mcn\AgentSdk\Auth\TokenVerificationException;
 use Mcn\AgentSdk\Auth\TokenVerifier;
 
-test('verifies all 15 conformance vectors in conformance/vectors.json', function () {
+test('verifies all 19 conformance vectors in conformance/vectors.json', function () {
     $vectorsPath = realpath(__DIR__ . '/../../conformance/vectors.json');
     $keysPath = realpath(__DIR__ . '/../../conformance/keys.json');
 
@@ -102,3 +102,49 @@ test('allows service token for notifications/initialized method', function () {
     $result = $verifier->verify($serviceVector['token'], 'notifications/initialized', (int) $serviceVector['now']);
     expect($result['kind'])->toBe('service');
 });
+
+function verifyMinted(array $header, array $claims, string $method = 'tools/call'): array
+{
+    $keysPath = realpath(__DIR__ . '/../../conformance/keys.json');
+    $cache = Cache::store('array');
+    $verifier = new TokenVerifier(
+        jwks: new JwksProvider($cache, $keysPath),
+        cache: $cache,
+        issuer: 'https://mcn.example.test',
+        audience: 'https://tenant.example.test/mcn/mcp',
+    );
+    $minter = new class {
+        use \Mcn\AgentSdk\Tests\Concerns\MintsTestTokens {
+            createTestKeyPair as public;
+            mintTestJwt as public;
+        }
+    };
+
+    return $verifier->verify(
+        $minter->mintTestJwt($minter->createTestKeyPair()['privatePem'], $header, $claims),
+        $method,
+    );
+}
+
+test('accepts a bot token for every method', function (string $method) {
+    $result = verifyMinted(['typ' => 'mcn-bot+jwt'], ['sub' => 'mcn:bot:b1'], $method);
+
+    expect($result['kind'])->toBe('bot');
+})->with(['tools/call', 'tools/list', 'initialize', 'notifications/initialized']);
+
+test('rejects an invalid bot token or a user token posing as a bot', function (string $typ, array $claims) {
+    $caught = null;
+    try {
+        verifyMinted(['typ' => $typ], $claims);
+    } catch (TokenVerificationException $e) {
+        $caught = $e;
+    }
+
+    expect($caught?->errorCode)->toBe('unauthorized');
+})->with([
+    'bot with another scope' => ['mcn-bot+jwt', ['sub' => 'mcn:bot:b1', 'scope' => 'tools:list']],
+    'bot with empty sub' => ['mcn-bot+jwt', ['sub' => '']],
+    'bot with a user sub' => ['mcn-bot+jwt', ['sub' => 'user-1']],
+    'bot with only the prefix' => ['mcn-bot+jwt', ['sub' => 'mcn:bot:']],
+    'user token with the bot prefix' => ['mcn-user+jwt', ['sub' => 'mcn:bot:b1']],
+]);

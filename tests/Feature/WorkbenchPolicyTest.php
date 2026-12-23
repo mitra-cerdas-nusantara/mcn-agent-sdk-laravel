@@ -79,3 +79,20 @@ test('staff cannot view another staff submission via tools/call (forbidden), but
     $allowed->assertStatus(200);
     expect($allowed->json('result.content.0.text'))->toContain('pending');
 });
+
+test('a bot may read any submission without going through the policy', function () {
+    $token = $this->mintTestJwt($this->privatePem, ['typ' => 'mcn-bot+jwt'], [
+        'aud' => 'http://127.0.0.1:8099/mcn/mcp',
+        'sub' => 'mcn:bot:b1',
+    ]);
+
+    $response = $this->postJson('/mcn/mcp', [
+        'jsonrpc' => '2.0',
+        'id' => '4',
+        'method' => 'tools/call',
+        'params' => ['name' => 'cek_status_pengajuan', 'arguments' => ['kode' => 'KJ-2026-002']],
+    ], ['Authorization' => "Bearer {$token}"]);
+
+    $response->assertOk();
+    expect($response->json('result.content.0.text'))->toContain('pending');
+});

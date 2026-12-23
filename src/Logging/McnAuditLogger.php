@@ -14,10 +14,16 @@ class McnAuditLogger
         array $arguments,
         string $outcome,
         float $durationMs,
+        string $actor = 'user',
+        ?string $mcnUser = null,
+        ?string $mcnUsername = null,
     ): void {
         $context = [
             'rid' => $rid,
             'sub' => $sub,
+            'actor' => $actor,
+            'mcn_user' => $mcnUser,
+            'mcn_username' => $mcnUsername,
             'tool' => $tool,
             'outcome' => $outcome,
             'duration_ms' => (int) round($durationMs),
@@ -31,5 +37,14 @@ class McnAuditLogger
         }
 
         Log::channel('mcn')->info('mcn.tool_call', $context);
+    }
+
+    public function logBotTypeError(string $tool, string $error): void
+    {
+        Log::channel('mcn')->warning('mcn.bot_type_error', [
+            'tool' => $tool,
+            'error' => $error,
+            'hint' => 'Accept User|Mcn\\AgentSdk\\Auth\\BotPrincipal in the handler and do not pass a bot to Gates or policies typed User.',
+        ]);
     }
 }

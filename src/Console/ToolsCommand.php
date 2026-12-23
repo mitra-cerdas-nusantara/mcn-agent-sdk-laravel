@@ -34,11 +34,12 @@ class ToolsCommand extends Command
                 $rows[] = [
                     $tool->name,
                     $tool->risk(),
+                    $tool->allowsBot() ? 'yes' : 'no',
                     $tool->annotations['version'] ?? '1.0.0',
                     $tool->description,
                 ];
             }
-            $this->table(['Name', 'Risk', 'Version', 'Description'], $rows);
+            $this->table(['Name', 'Risk', 'Bot', 'Version', 'Description'], $rows);
             $this->line('toolsetVersion: ' . $registry->toolsetVersion());
         }
 

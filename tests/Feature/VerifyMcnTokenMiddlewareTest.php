@@ -99,3 +99,29 @@ test('returns forbidden when service token attempts tools/call', function () {
 
     $resp->assertStatus(403)->assertJsonPath('error.data.code', 'forbidden');
 });
+
+test('a bot token skips the user resolver and leaves every guard empty', function () {
+    config()->set('mcn.guard', 'web');
+    config()->set('mcn.user_resolver', function () {
+        throw new \LogicException('The user resolver must not run for a bot');
+    });
+
+    Route::post('/test-mcn-bot', function (\Illuminate\Http\Request $request) {
+        $principal = $request->attributes->get('mcn.user');
+
+        return response()->json([
+            'principal' => $principal instanceof \Mcn\AgentSdk\Auth\BotPrincipal ? $principal->id() : null,
+            'auth_id' => auth()->id(),
+            'guard_id' => auth()->guard('web')->id(),
+        ]);
+    })->middleware('mcn.verify');
+
+    // A user left over from an earlier request in the same process (Octane, tests).
+    \Illuminate\Support\Facades\Auth::guard('web')->setUser(new GenericUser(['id' => 'user-earlier']));
+
+    $jwt = $this->mintTestJwt($this->privatePem, ['typ' => 'mcn-bot+jwt'], ['sub' => 'mcn:bot:b1']);
+
+    $this->postJson('/test-mcn-bot', ['jsonrpc' => '2.0', 'id' => '5', 'method' => 'tools/call'], [
+        'Authorization' => "Bearer {$jwt}",
+    ])->assertStatus(200)->assertExactJson(['principal' => 'mcn:bot:b1', 'auth_id' => null, 'guard_id' => null]);
+});

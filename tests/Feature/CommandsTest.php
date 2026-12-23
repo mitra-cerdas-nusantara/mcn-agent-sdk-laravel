@@ -2,6 +2,7 @@
 
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\GenericUser;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Mcn\AgentSdk\Facades\Mcn;
 use Mcn\AgentSdk\Tests\Concerns\MintsTestTokens;
@@ -59,6 +60,9 @@ test('mcn:tools lists tools and runs tool as specified user through production e
     $this->artisan('mcn:tools')
         ->expectsOutputToContain('secret_action')
         ->assertExitCode(0);
+
+    Artisan::call('mcn:tools');
+    expect(Artisan::output())->toMatch('/\|\s*Bot\s*\|/')->toMatch('/secret_action.*\|\s*no\s*\|/');
 
     $this->artisan('mcn:tools', ['--run' => 'secret_action', '--as' => 'staff-1'])
         ->expectsOutputToContain('[forbidden]')

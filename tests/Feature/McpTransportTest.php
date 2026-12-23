@@ -189,7 +189,7 @@ test('handles tools/list and enforces idempotency replay and conflict on write t
 
     // Simulated in-flight lock -> conflict
     $inflightKey = (string) Str::uuid();
-    $lockKey = 'mcn:idem:lock:' . sha1('write_once:' . $inflightKey);
+    $lockKey = 'mcn:idem:lock:' . sha1(json_encode(['write_once', 'user-1', $inflightKey]));
     Cache::add($lockKey, 1, 30);
 
     $u3 = $this->mintTestJwt($this->privatePem);

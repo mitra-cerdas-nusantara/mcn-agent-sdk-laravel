@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Artisan commands: `mcn:install`, `mcn:keys`, `mcn:tools`, and `mcn:doctor`.
 - Structured JSON `mcn` audit logger with SHA-256 hashed write tool arguments.
 - Orchestra Testbench workbench and pinned Protocol v1 conformance suite (`conformance/`).
+- Bot tokens (`mcn-bot+jwt`): handlers receive a `BotPrincipal`, without a row in the tenant's users table.
+- `allowBot()` per tool (closed to bots by default), the `bot` annotation in `tools/list`, a Bot column in `mcn:tools`, and `actor`, `mcn_user`, `mcn_username` in the audit log.
 
 - `scripts/serve-workbench.ps1` / `.sh` to serve the workbench with the `MCN_*` environment and a file-based SQLite database, and an `app.debug`-only config summary on the workbench `/` route.
 
@@ -23,4 +25,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `initialize` accepts dated MCP protocol versions (up to `2025-11-25`) and echoes the requested one; `notifications/initialized` is answered with `202 Accepted`, including for service tokens.
 
 ### Changed
+- User tokens whose `sub` starts with `mcn:bot:` are rejected.
+- Idempotency keys are scoped to `sub`, so two actors never receive each other's results.
 - Renamed environment variables for clarity: `MCN_URL` (replaces `MCN_ISSUER`), `MCN_ENDPOINT_URL` (replaces `MCN_AUDIENCE`, optional, defaults to `{APP_URL}/{route_prefix}/mcp`), `MCN_APP_ID` (replaces `MCN_APP_PUBLIC_ID`), `MCN_PRIVATE_KEY` (replaces `MCN_HOST_TOKEN_KEY`), and `MCN_KEY_ID` (replaces `MCN_HOST_TOKEN_KID`).
