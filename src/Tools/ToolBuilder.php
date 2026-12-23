@@ -15,6 +15,7 @@ class ToolBuilder
     protected ?bool $idempotent = null;
     protected string $version = '1.0.0';
     protected bool $allowBot = false;
+    protected bool $allowGuest = false;
 
     public function __construct(
         protected ToolRegistry $registry,
@@ -67,6 +68,16 @@ class ToolBuilder
         return $this;
     }
 
+    /**
+     * Opens a read tool to visitors who are not signed in, so its data is public. Off by default.
+     * The handler gets a null user for them.
+     */
+    public function allowGuest(bool $allow = true): self
+    {
+        $this->allowGuest = $allow;
+        return $this;
+    }
+
     public function handle(callable $handler): RegisteredTool
     {
         $schema = [
@@ -87,6 +98,7 @@ class ToolBuilder
                 'idempotent' => $this->idempotent ?? ($this->risk === 'read'),
                 'version' => $this->version,
                 'bot' => $this->allowBot,
+                'guest' => $this->allowGuest,
             ],
             handler: Closure::fromCallable($handler),
         );

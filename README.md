@@ -43,7 +43,7 @@ MCN_APP_ID=8be60414-...
 MCN_APP_SECRET=k_abc123.x7Yq...
 ```
 
-Restart aplikasi, lalu nyalakan **Kenali user yang login** di halaman yang sama. Selama mode itu menyala, pengunjung yang belum login tidak bisa memakai widget App tersebut.
+Restart aplikasi, lalu nyalakan **Kenali user yang login** di halaman yang sama. Pengunjung yang belum login tetap bisa chat, tetapi hanya memakai [tool publik](#tool-publik-untuk-pengunjung). Tool lain butuh login.
 
 Untuk mengganti secret tanpa putus: buat secret baru, pasang di `.env`, restart, lalu cabut yang lama. Siapa pun yang memegang secret bisa mengaku sebagai user mana pun di widget App itu, jadi perlakukan seperti kata sandi.
 
@@ -110,9 +110,30 @@ php artisan mcn:tools
 php artisan mcn:tools --run=cek_status_pengajuan --as=1 --args='{"kode":"KJ-2026-001"}'
 ```
 
+## Tool publik untuk pengunjung
+
+Pengunjung widget yang belum login hanya ditawari tool yang ditandai `allowGuest()` (untuk kelas `McnTool`, override `allowGuest()` agar mengembalikan `true`).
+
+```php
+Mcn::tool('daftar_fakultas')
+    ->describe('Daftar fakultas yang ada.')
+    ->risk('read')
+    ->allowGuest()
+    ->handle(function (array $args) {
+        return Faculty::orderBy('nama')->get(['nama', 'singkatan']);
+    });
+```
+
+**Data yang dikembalikan tool publik terbuka untuk siapa saja**, sama seperti endpoint publik tanpa login. Jangan tandai tool yang membaca data milik seseorang.
+
+- Hanya untuk `risk('read')`. Tool `write` atau `destructive` yang diberi `allowGuest()` tetap tertutup, dan `mcn:tools` melaporkannya sebagai kesalahan.
+- Handler cukup `function (array $args)`. Kalau menerima user, tipenya harus `?User`: pengunjung mendapat `null`, dan `Auth::user()` kosong. Handler bertipe `User` tanpa `?` dijawab `forbidden` dan dicatat sebagai `mcn.guest_type_error`.
+- Bot platform juga boleh memanggil tool publik. Tanpa `allowBot()` ia mendapat `null` seperti pengunjung.
+- User yang login tetap diterima sebagai `User`, jadi Policy Anda tetap bisa dipakai.
+
 ## Tool untuk chat platform
 
-Anggota tim MCN yang chat di dashboard tidak punya akun di aplikasi Anda. Panggilan mereka datang sebagai bot, dan SDK menolaknya dengan `forbidden` kecuali tool ditandai `allowBot()` (untuk kelas `McnTool`, override `allowBot()` agar mengembalikan `true`).
+Anggota tim MCN yang chat di dashboard tidak punya akun di aplikasi Anda. Panggilan mereka datang sebagai bot, dan SDK menolaknya dengan `forbidden` kecuali tool ditandai `allowBot()` atau `allowGuest()` (untuk kelas `McnTool`, override `allowBot()` agar mengembalikan `true`).
 
 ```php
 use Illuminate\Support\Facades\Gate;

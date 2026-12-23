@@ -77,6 +77,13 @@ class WorkbenchServiceProvider extends ServiceProvider
                 return $submission->only('code', 'status');
             });
 
+        // Public tool: no login needed, so the handler takes no user.
+        Mcn::tool('daftar_layanan')
+            ->describe('Daftar layanan yang tersedia. Pakai saat pengunjung menanyakan layanan apa saja yang ada.')
+            ->risk('read')
+            ->allowGuest()
+            ->handle(fn (array $args) => ['layanan' => ['Pengajuan', 'Cek status']]);
+
         // Conformance suite tools
         Mcn::tool('echo_user')
             ->describe('Mengembalikan ID user terverifikasi dari token.')

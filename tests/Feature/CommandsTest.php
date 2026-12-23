@@ -136,3 +136,14 @@ test('mcn:doctor fails on a malformed MCN_APP_SECRET and never prints it', funct
         ->toContain('[FAIL] MCN_APP_SECRET must be <key ID>.<secret>')
         ->not->toContain('Sup3rS3cret');
 });
+
+test('mcn:tools shows which tools are public', function () {
+    Mcn::clear();
+    Mcn::tool('faculties')->describe('Faculties')->risk('read')->allowGuest()->handle(fn () => []);
+
+    $this->artisan('mcn:tools')
+        ->expectsTable(['Name', 'Risk', 'Bot', 'Guest', 'Version', 'Description'], [
+            ['faculties', 'read', 'no', 'yes', '1.0.0', 'Faculties'],
+        ])
+        ->assertExitCode(0);
+});

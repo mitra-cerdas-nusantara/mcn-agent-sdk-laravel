@@ -148,3 +148,19 @@ test('rejects an invalid bot token or a user token posing as a bot', function (s
     'bot with only the prefix' => ['mcn-bot+jwt', ['sub' => 'mcn:bot:']],
     'user token with the bot prefix' => ['mcn-user+jwt', ['sub' => 'mcn:bot:b1']],
 ]);
+
+test('accepts a guest token for every method', function (string $method) {
+    $result = verifyMinted(['typ' => 'mcn-guest+jwt'], ['sub' => 'mcn:guest:s1'], $method);
+
+    expect($result['kind'])->toBe('guest');
+})->with(['initialize', 'tools/list', 'tools/call']);
+
+test('rejects an invalid guest token or a user token using the guest prefix', function (string $typ, array $claims) {
+    expect(fn () => verifyMinted(['typ' => $typ], $claims, 'tools/call'))
+        ->toThrow(TokenVerificationException::class);
+})->with([
+    'guest with another scope' => ['mcn-guest+jwt', ['sub' => 'mcn:guest:s1', 'scope' => 'tools:list']],
+    'guest without the prefix' => ['mcn-guest+jwt', ['sub' => 's1']],
+    'guest with only the prefix' => ['mcn-guest+jwt', ['sub' => 'mcn:guest:']],
+    'user token with the guest prefix' => ['mcn-user+jwt', ['sub' => 'mcn:guest:s1']],
+]);

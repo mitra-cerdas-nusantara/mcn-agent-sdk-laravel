@@ -117,7 +117,9 @@ class McpController
 
         $rid = (string) ($meta['requestId'] ?? $request->header('MCN-Request-Id') ?? $claims['rid'] ?? $rpcId ?? '');
         $sub = isset($claims['sub']) ? (string) $claims['sub'] : null;
-        $isBot = ($auth['kind'] ?? null) === 'bot';
+        $kind = $auth['kind'] ?? null;
+        $isBot = $kind === 'bot';
+        $isGuest = $kind === 'guest';
         $act = is_array($claims['act'] ?? null) ? $claims['act'] : [];
         $log = fn (string $outcome, string $risk = 'read', array $logged = []) => $this->logger->logToolCall(
             $rid,
@@ -127,7 +129,7 @@ class McpController
             $logged,
             $outcome,
             (microtime(true) - $start) * 1000,
-            $isBot ? 'bot' : 'user',
+            $isBot || $isGuest ? $kind : 'user',
             isset($act['mcn_user']) ? (string) $act['mcn_user'] : null,
             isset($act['mcn_username']) ? (string) $act['mcn_username'] : null,
         );
@@ -139,8 +141,13 @@ class McpController
             return JsonRpcError::response($rpcId, 'not_found', "Tool '{$toolName}' not found");
         }
 
-        // Checked before the idempotency cache, so a closed tool never replays a result to a bot.
-        if ($isBot && !$tool->allowsBot()) {
+        // Checked before the idempotency cache, so a closed tool never replays a result to a bot or a guest.
+        if ($isGuest && !$tool->allowsGuest()) {
+            $log('forbidden', $tool->risk());
+            return JsonRpcError::response($rpcId, 'forbidden', "Tool '{$toolName}' needs a signed-in user");
+        }
+
+        if ($isBot && !$tool->allowsBot() && !$tool->allowsGuest()) {
             $log('forbidden', $tool->risk());
             return JsonRpcError::response($rpcId, 'forbidden', "Tool '{$toolName}' is not open to bots");
         }
@@ -155,7 +162,8 @@ class McpController
             ? $meta['idempotencyKey']
             : null;
 
-        $user = $request->attributes->get('mcn.user');
+        // A bot on a public tool without allowBot is treated like any other visitor.
+        $user = $isBot && !$tool->allowsBot() ? null : $request->attributes->get('mcn.user');
         $cache = $this->resolveCache();
 
         if ($tool->isWriteLike() && $idempotencyKey !== null) {

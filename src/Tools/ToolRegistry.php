@@ -134,6 +134,10 @@ class ToolRegistry
             $errors[] = "Tool '{$tool->name}' has invalid risk '{$tool->risk()}'";
         }
 
+        if (($tool->annotations['guest'] ?? false) && $tool->risk() !== 'read') {
+            $errors[] = "Tool '{$tool->name}' cannot use allowGuest(): only 'read' tools can be public";
+        }
+
         $properties = $tool->inputSchema['properties'] ?? [];
         if (is_array($properties)) {
             foreach ($properties as $paramName => $schema) {

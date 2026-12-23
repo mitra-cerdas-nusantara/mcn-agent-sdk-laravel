@@ -35,6 +35,10 @@ class ToolExecutor
                 $this->logger->logBotTypeError($tool->name, $e->getMessage());
                 throw ToolExecutionException::forbidden('This tool does not accept a bot yet');
             }
+            if ($user === null && $tool->allowsGuest()) {
+                $this->logger->logGuestTypeError($tool->name, $e->getMessage());
+                throw ToolExecutionException::forbidden('This tool does not accept a visitor yet');
+            }
 
             throw ToolExecutionException::internal('Internal server error');
         } catch (\Throwable) {
