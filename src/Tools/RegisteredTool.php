@@ -8,7 +8,7 @@ class RegisteredTool
 {
     /**
      * @param  array<string, mixed>  $inputSchema
-     * @param  array{risk: string, idempotent: bool, version: string, bot?: bool}  $annotations
+     * @param  array{risk: string, idempotent: bool, version: string, bot?: bool, guest?: bool}  $annotations
      */
     public function __construct(
         public readonly string $name,
@@ -29,6 +29,12 @@ class RegisteredTool
         return (bool) ($this->annotations['bot'] ?? false);
     }
 
+    /** A tool that writes is never public, whatever it was flagged with. */
+    public function allowsGuest(): bool
+    {
+        return (bool) ($this->annotations['guest'] ?? false) && $this->risk() === 'read';
+    }
+
     public function isWriteLike(): bool
     {
         return in_array($this->risk(), ['write', 'destructive'], true);
@@ -43,7 +49,11 @@ class RegisteredTool
             'name' => $this->name,
             'description' => $this->description,
             'inputSchema' => $this->inputSchema,
-            'annotations' => [...$this->annotations, 'bot' => $this->allowsBot()],
+            'annotations' => [
+                ...$this->annotations,
+                'bot' => $this->allowsBot(),
+                'guest' => $this->allowsGuest(),
+            ],
         ];
     }
 }

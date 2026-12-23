@@ -57,6 +57,8 @@ class VerifyMcnToken
             // Auth::user() stays empty so Auth::id() never writes "mcn:bot:..." into a user foreign key.
             $this->forgetUsers();
             $request->attributes->set('mcn.user', BotPrincipal::fromClaims($verified['claims']));
+        } elseif ($verified['kind'] === 'guest') {
+            $this->forgetUsers();
         }
 
         $request->attributes->set('mcn.auth', $verified);

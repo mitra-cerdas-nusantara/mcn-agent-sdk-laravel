@@ -47,4 +47,13 @@ class McnAuditLogger
             'hint' => 'Accept User|Mcn\\AgentSdk\\Auth\\BotPrincipal in the handler and do not pass a bot to Gates or policies typed User.',
         ]);
     }
+
+    public function logGuestTypeError(string $tool, string $error): void
+    {
+        Log::channel('mcn')->warning('mcn.guest_type_error', [
+            'tool' => $tool,
+            'error' => $error,
+            'hint' => 'A public tool gets no user. Type the parameter ?User or remove the parameter.',
+        ]);
+    }
 }

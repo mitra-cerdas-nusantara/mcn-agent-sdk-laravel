@@ -11,6 +11,8 @@ class TokenVerifier
     public const TYP_SERVICE = 'mcn-service+jwt';
     public const TYP_USER = 'mcn-user+jwt';
     public const TYP_BOT = 'mcn-bot+jwt';
+    public const TYP_GUEST = 'mcn-guest+jwt';
+    public const GUEST_SUB_PREFIX = 'mcn:guest:';
 
     public function __construct(
         protected JwksProvider $jwks,
@@ -135,6 +137,9 @@ class TokenVerifier
             if (str_starts_with($sub, BotPrincipal::SUB_PREFIX)) {
                 throw TokenVerificationException::unauthorized('User token sub uses the reserved bot prefix');
             }
+            if (str_starts_with($sub, self::GUEST_SUB_PREFIX)) {
+                throw TokenVerificationException::unauthorized('User token sub uses the reserved guest prefix');
+            }
             $kind = 'user';
         } elseif ($typ === self::TYP_BOT) {
             if ($scope !== 'tools:call') {
@@ -147,6 +152,17 @@ class TokenVerifier
                 throw TokenVerificationException::unauthorized('Invalid sub in bot token');
             }
             $kind = 'bot';
+        } elseif ($typ === self::TYP_GUEST) {
+            if ($scope !== 'tools:call') {
+                throw TokenVerificationException::unauthorized('Invalid scope for guest token');
+            }
+            $sub = $claims['sub'] ?? null;
+            if (!is_string($sub)
+                || !str_starts_with($sub, self::GUEST_SUB_PREFIX)
+                || trim(substr($sub, strlen(self::GUEST_SUB_PREFIX))) === '') {
+                throw TokenVerificationException::unauthorized('Invalid sub in guest token');
+            }
+            $kind = 'guest';
         } else {
             throw TokenVerificationException::unauthorized('Invalid JWT typ');
         }

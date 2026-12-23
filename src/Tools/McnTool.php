@@ -37,6 +37,15 @@ abstract class McnTool
         return false;
     }
 
+    /**
+     * Return true to open a read tool to visitors who are not signed in, so its data is public.
+     * handle() gets a null user for them.
+     */
+    public function allowGuest(): bool
+    {
+        return false;
+    }
+
     abstract public function handle(array $args, mixed $user): mixed;
 
     public function toRegisteredTool(): RegisteredTool
@@ -71,6 +80,7 @@ abstract class McnTool
                 'idempotent' => $this->idempotent(),
                 'version' => $this->version(),
                 'bot' => $this->allowBot(),
+                'guest' => $this->allowGuest(),
             ],
             handler: fn (array $args, mixed $user) => $this->handle($args, $user),
         );

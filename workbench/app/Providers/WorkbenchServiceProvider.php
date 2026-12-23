@@ -77,6 +77,13 @@ class WorkbenchServiceProvider extends ServiceProvider
                 return $submission->only('code', 'status');
             });
 
+        // Public tool: no login needed, so the handler takes no user.
+        Mcn::tool('daftar_layanan')
+            ->describe('Daftar layanan yang tersedia. Pakai saat pengunjung menanyakan layanan apa saja yang ada.')
+            ->risk('read')
+            ->allowGuest()
+            ->handle(fn (array $args) => ['layanan' => ['Pengajuan', 'Cek status']]);
+
         // Conformance suite tools
         Mcn::tool('echo_user')
             ->describe('Mengembalikan ID user terverifikasi dari token.')
@@ -108,6 +115,7 @@ class WorkbenchServiceProvider extends ServiceProvider
             ->describe('Menghasilkan payload teks besar untuk menguji batas result_too_large.')
             ->param('bytes', 'integer', 'Jumlah byte output yang diminta', required: false)
             ->risk('read')
+            ->allowGuest()
             ->handle(function (array $args) {
                 $bytes = max(1, (int) ($args['bytes'] ?? 150000));
                 return str_repeat('X', $bytes);

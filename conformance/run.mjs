@@ -115,11 +115,18 @@ function mintToken(
   const jti = payloadOverrides.jti || crypto.randomUUID();
   const isService = kind === "service";
   const isBot = kind === "bot";
+  const isGuest = kind === "guest";
 
   const header = {
     alg,
     kid,
-    typ: isService ? "mcn-service+jwt" : isBot ? "mcn-bot+jwt" : "mcn-user+jwt",
+    typ: isService
+      ? "mcn-service+jwt"
+      : isBot
+        ? "mcn-bot+jwt"
+        : isGuest
+          ? "mcn-guest+jwt"
+          : "mcn-user+jwt",
     ...headerOverrides,
   };
 
@@ -128,14 +135,22 @@ function mintToken(
     aud: audience,
     ...(isService
       ? {}
-      : { sub: isBot ? "mcn:bot:conformance-bot" : "conformance-user-1" }),
+      : {
+          sub: isBot
+            ? "mcn:bot:conformance-bot"
+            : isGuest
+              ? "mcn:guest:conformance-session"
+              : "conformance-user-1",
+        }),
     act: isBot
       ? {
           mcn_user: "conformance-admin",
           mcn_username: "conformance",
           bot_name: "Conformance Bot",
         }
-      : { sub: "mcn:bot:conformance-bot", mcn_user: "conformance-admin" },
+      : isGuest
+        ? { sub: "mcn:bot:conformance-bot" }
+        : { sub: "mcn:bot:conformance-bot", mcn_user: "conformance-admin" },
     tid: "tenant-conformance",
     scope: isService ? "tools:list" : "tools:call",
     iat: now - 5,
@@ -938,6 +953,40 @@ async function main() {
           return { ok: false, reason: `gagal write_once: ${getErrorCode(resp) || resp.status}` };
         }
         return { ok: true, reason: "tool dengan izin bot mengembalikan hasil" };
+      },
+    },
+    {
+      name: "guest-call-closed-tool",
+      run: async () => {
+        const { token, rid } = mintToken(keysCtx, { ...baseOpts, kind: "guest" });
+        const resp = await sendRpc({
+          url: args.url,
+          token,
+          method: "tools/call",
+          params: { name: "echo_user", arguments: {}, _meta: { requestId: rid } },
+          requestId: rid,
+        });
+        const code = getErrorCode(resp);
+        return code === "forbidden"
+          ? { ok: true, reason: "tool tertutup ditolak untuk tamu dengan forbidden" }
+          : { ok: false, reason: `ekspektasi forbidden, dapat ${code || resp.status}` };
+      },
+    },
+    {
+      name: "guest-call-open-tool",
+      run: async () => {
+        const { token, rid } = mintToken(keysCtx, { ...baseOpts, kind: "guest" });
+        const resp = await sendRpc({
+          url: args.url,
+          token,
+          method: "tools/call",
+          params: { name: "big_result", arguments: { bytes: 16 }, _meta: { requestId: rid } },
+          requestId: rid,
+        });
+        if (resp.body?.error || !extractToolText(resp)) {
+          return { ok: false, reason: `gagal big_result: ${getErrorCode(resp) || resp.status}` };
+        }
+        return { ok: true, reason: "tool publik mengembalikan hasil untuk tamu" };
       },
     },
   ];
