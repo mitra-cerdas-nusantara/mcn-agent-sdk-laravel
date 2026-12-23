@@ -83,3 +83,22 @@ test('jwks provider caches for 10m and falls back to 24h cache when unreachable'
     $fallback = $provider->getKeys();
     expect($fallback)->toHaveCount(2);
 });
+
+// Added by Bug investigation
+test('allows service token for notifications/initialized method', function () {
+    $vectorsPath = realpath(__DIR__ . '/../../conformance/vectors.json');
+    $keysPath = realpath(__DIR__ . '/../../conformance/keys.json');
+    $data = json_decode(file_get_contents($vectorsPath), true);
+    $serviceVector = collect($data['vectors'])->firstWhere('name', 'valid-service-list');
+
+    $cache = Cache::store('array');
+    $verifier = new TokenVerifier(
+        jwks: new JwksProvider($cache, $keysPath),
+        cache: $cache,
+        issuer: $data['issuer'],
+        audience: $data['audience'],
+    );
+
+    $result = $verifier->verify($serviceVector['token'], 'notifications/initialized', (int) $serviceVector['now']);
+    expect($result['kind'])->toBe('service');
+});

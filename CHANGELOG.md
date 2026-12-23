@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Workbench HTTP requests ignored `MCN_*` variables when served with `testbench serve` (`env()` empty under `variables_order=GPCS`).
+- `initialize` accepts dated MCP protocol versions (up to `2025-11-25`) and echoes the requested one; `notifications/initialized` is answered with `202 Accepted`, including for service tokens.
 
 ### Changed
 - Renamed environment variables for clarity: `MCN_URL` (replaces `MCN_ISSUER`), `MCN_ENDPOINT_URL` (replaces `MCN_AUDIENCE`, optional, defaults to `{APP_URL}/{route_prefix}/mcp`), `MCN_APP_ID` (replaces `MCN_APP_PUBLIC_ID`), `MCN_PRIVATE_KEY` (replaces `MCN_HOST_TOKEN_KEY`), and `MCN_KEY_ID` (replaces `MCN_HOST_TOKEN_KID`).

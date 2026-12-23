@@ -178,6 +178,7 @@ async function sendRpc({
   protocolVersion = "1",
   requestId = crypto.randomUUID(),
   extraHeaders = {},
+  isNotification = false,
   timeoutMs = 10000,
 }) {
   const controller = new AbortController();
@@ -185,6 +186,9 @@ async function sendRpc({
 
   let res;
   try {
+    const payload = isNotification
+      ? { jsonrpc: "2.0", method, params }
+      : { jsonrpc: "2.0", id: requestId, method, params };
     res = await fetch(url, {
       method: "POST",
       headers: {
@@ -194,12 +198,7 @@ async function sendRpc({
         "MCN-Request-Id": requestId,
         ...extraHeaders,
       },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: requestId,
-        method,
-        params,
-      }),
+      body: JSON.stringify(payload),
       signal: controller.signal,
     });
   } catch (err) {
@@ -319,6 +318,76 @@ async function main() {
         return code === "unsupported_protocol_version"
           ? { ok: true, reason: "ditolak dengan unsupported_protocol_version" }
           : { ok: false, reason: `ekspektasi unsupported_protocol_version, dapat ${code || resp.status}` };
+      },
+    },
+    // Added by Bug investigation
+    {
+      name: "initialize-mcp-version-2025-11-25",
+      run: async () => {
+        const { token, rid } = mintToken(keysCtx, { ...baseOpts, kind: "service" });
+        const resp = await sendRpc({
+          url: args.url,
+          token,
+          method: "initialize",
+          protocolVersion: "1",
+          params: {
+            protocolVersion: "2025-11-25",
+            clientInfo: { name: "mcn-conformance", version: "1.0.0" },
+          },
+          requestId: rid,
+        });
+        const negotiated = resp.body?.result?.protocolVersion;
+        if (resp.body?.error || negotiated !== "2025-11-25") {
+          return {
+            ok: false,
+            reason: `ekspektasi protocolVersion=2025-11-25, dapat ${getErrorCode(resp) || negotiated || resp.status}`,
+          };
+        }
+        return { ok: true, reason: "protocolVersion=2025-11-25 diterima dan dibalas" };
+      },
+    },
+    // Added by Bug investigation
+    {
+      name: "initialize-unsupported-mcp-version-2",
+      run: async () => {
+        const { token, rid } = mintToken(keysCtx, { ...baseOpts, kind: "service" });
+        const resp = await sendRpc({
+          url: args.url,
+          token,
+          method: "initialize",
+          protocolVersion: "1",
+          params: {
+            protocolVersion: "2",
+            clientInfo: { name: "mcn-conformance", version: "1.0.0" },
+          },
+          requestId: rid,
+        });
+        const code = getErrorCode(resp);
+        return code === "unsupported_protocol_version"
+          ? { ok: true, reason: "ditolak dengan unsupported_protocol_version" }
+          : { ok: false, reason: `ekspektasi unsupported_protocol_version, dapat ${code || resp.status}` };
+      },
+    },
+    // Added by Bug investigation
+    {
+      name: "notifications-initialized-accepted",
+      run: async () => {
+        const { token, rid } = mintToken(keysCtx, { ...baseOpts, kind: "service" });
+        const resp = await sendRpc({
+          url: args.url,
+          token,
+          method: "notifications/initialized",
+          protocolVersion: "1",
+          isNotification: true,
+          requestId: rid,
+        });
+        if (resp.status !== 202 || resp.body !== null) {
+          return {
+            ok: false,
+            reason: `ekspektasi HTTP 202 tanpa body, dapat status=${resp.status} body=${JSON.stringify(resp.body)}`,
+          };
+        }
+        return { ok: true, reason: "HTTP 202 tanpa body" };
       },
     },
     {
