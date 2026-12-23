@@ -11,6 +11,8 @@ class HostTokenSigner
 {
     public const TTL_SECONDS = 300;
 
+    public const APP_SECRET_FORMAT_ERROR = 'MCN_APP_SECRET must be <key ID>.<secret>, exactly as MCN shows it';
+
     public function __construct(protected Container $container)
     {
     }
@@ -24,11 +26,19 @@ class HostTokenSigner
             throw new RuntimeException('MCN app_public_id is not configured');
         }
 
-        $privatePem = $this->resolvePrivateKey();
-        $kid = (string) ($this->container['config']->get('mcn.host_token_kid') ?: 'default');
+        $appSecret = (string) $this->container['config']->get('mcn.app_secret', '');
+        if ($appSecret !== '') {
+            [$kid, $secret] = self::parseAppSecret($appSecret)
+                ?? throw new RuntimeException(self::APP_SECRET_FORMAT_ERROR);
+            $alg = 'HS256';
+        } else {
+            $privatePem = $this->resolvePrivateKey();
+            $kid = (string) ($this->container['config']->get('mcn.host_token_kid') ?: 'default');
+            $alg = 'ES256';
+        }
 
         $header = [
-            'alg' => 'ES256',
+            'alg' => $alg,
             'typ' => 'JWT',
             'kid' => $kid,
         ];
@@ -46,6 +56,13 @@ class HostTokenSigner
         $encodedPayload = JwkConverter::base64UrlEncode((string) json_encode($payload));
         $signingInput = $encodedHeader . '.' . $encodedPayload;
 
+        if ($alg === 'HS256') {
+            // MCN verifies with the secret text itself, so it must not be base64-decoded here.
+            $mac = hash_hmac('sha256', $signingInput, $secret, true);
+
+            return $signingInput . '.' . JwkConverter::base64UrlEncode($mac);
+        }
+
         $key = openssl_pkey_get_private($privatePem);
         if ($key === false) {
             throw new RuntimeException('Invalid host_token_key');
@@ -61,11 +78,21 @@ class HostTokenSigner
         return $signingInput . '.' . JwkConverter::base64UrlEncode($p1363);
     }
 
+    /**
+     * @return array{0: string, 1: string}|null key ID and secret, null when malformed
+     */
+    public static function parseAppSecret(#[\SensitiveParameter] string $value): ?array
+    {
+        $parts = explode('.', $value);
+
+        return count($parts) === 2 && $parts[0] !== '' && $parts[1] !== '' ? $parts : null;
+    }
+
     protected function resolvePrivateKey(): string
     {
         $configured = (string) $this->container['config']->get('mcn.host_token_key', '');
         if ($configured === '') {
-            throw new RuntimeException('MCN host_token_key is not configured');
+            throw new RuntimeException('Set MCN_APP_SECRET, or MCN_PRIVATE_KEY (mcn.host_token_key) to use your own ES256 key');
         }
 
         if (!str_contains($configured, 'BEGIN ') && is_file($configured)) {

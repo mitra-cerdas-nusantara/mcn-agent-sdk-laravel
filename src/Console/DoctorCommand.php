@@ -4,6 +4,7 @@ namespace Mcn\AgentSdk\Console;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
+use Mcn\AgentSdk\Auth\HostTokenSigner;
 use Mcn\AgentSdk\Tools\ToolRegistry;
 
 class DoctorCommand extends Command
@@ -88,9 +89,17 @@ class DoctorCommand extends Command
         }
 
         // 4. Host token key validity
+        $appSecret = (string) config('mcn.app_secret', '');
         $keyConfig = (string) config('mcn.host_token_key', '');
-        if ($keyConfig === '') {
-            $this->warn('[WARN] MCN_PRIVATE_KEY (mcn.host_token_key) is not configured.');
+        if ($appSecret !== '') {
+            if (HostTokenSigner::parseAppSecret($appSecret) !== null) {
+                $this->info('[OK] MCN_APP_SECRET is well formed.');
+            } else {
+                $this->error('[FAIL] ' . HostTokenSigner::APP_SECRET_FORMAT_ERROR . '.');
+                $hasFailure = true;
+            }
+        } elseif ($keyConfig === '') {
+            $this->warn('[WARN] MCN_APP_SECRET is not configured. Create one in MCN: Pengaturan App -> Login user.');
         } else {
             $pem = (!str_contains($keyConfig, 'BEGIN ') && is_file($keyConfig))
                 ? (string) file_get_contents($keyConfig)

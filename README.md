@@ -30,17 +30,24 @@ Lalu pasang paket dan jalankan perintah setup:
 ```bash
 composer require mcn/agent-sdk:^0.1
 php artisan mcn:install
-php artisan mcn:keys
 ```
 
-Atur tiga variabel wajib di `.env` (bersama `APP_URL` Laravel yang sudah ada):
+## Login user
+
+Di dashboard MCN buka **Pengaturan App -> Login user**, klik **Buat secret**, lalu salin dua baris yang tampil ke `.env`. Nilainya hanya ditampilkan sekali.
 
 ```env
 APP_URL=https://tenant.example.com
 MCN_URL=https://mcn.example.com
-MCN_APP_ID=app_xxx
-MCN_PRIVATE_KEY=/path/to/storage/app/mcn/host_token_private.pem
+MCN_APP_ID=8be60414-...
+MCN_APP_SECRET=k_abc123.x7Yq...
 ```
+
+Restart aplikasi, lalu nyalakan **Kenali user yang login** di halaman yang sama. Selama mode itu menyala, pengunjung yang belum login tidak bisa memakai widget App tersebut.
+
+Untuk mengganti secret tanpa putus: buat secret baru, pasang di `.env`, restart, lalu cabut yang lama. Siapa pun yang memegang secret bisa mengaku sebagai user mana pun di widget App itu, jadi perlakukan seperti kata sandi.
+
+`MCN_URL` dan `MCN_ENDPOINT_URL` disalin dari form server MCP di dashboard.
 
 ## Konfigurasi
 
@@ -48,9 +55,10 @@ MCN_PRIVATE_KEY=/path/to/storage/app/mcn/host_token_private.pem
 |---|---|---|---|
 | `MCN_URL` | Ya | `""` | URL dasar MCN (harus sama persis dengan `MCN_SDK_ISSUER` di server MCN) |
 | `MCN_APP_ID` | Ya | `""` | Public ID aplikasi yang terdaftar di MCN |
-| `MCN_PRIVATE_KEY` | Ya | `null` | Path berkas PEM atau string PEM kunci privat ES256 untuk host token |
+| `MCN_APP_SECRET` | Untuk login user | `null` | `<key ID>.<secret>` dari **Pengaturan App -> Login user**. Host token ditandatangani dengan HS256 |
+| `MCN_PRIVATE_KEY` | Tidak | `null` | Lanjutan: kunci privat ES256 sendiri (path atau string PEM). Diabaikan bila `MCN_APP_SECRET` terisi |
 | `MCN_ENDPOINT_URL` | Tidak | `{APP_URL}/{route_prefix}/mcp` | Override URL endpoint MCP tenant (harus cocok dengan kolom **URL endpoint aplikasi** di MCN) |
-| `MCN_KEY_ID` | Tidak | `default` | Nilai `kid` pada header JWT host token |
+| `MCN_KEY_ID` | Tidak | `default` | Lanjutan: `kid` untuk `MCN_PRIVATE_KEY`, isi dengan key ID dari MCN |
 | `MCN_JWKS_URI` | Tidak | `{MCN_URL}/.well-known/mcn-sdk-jwks.json` | Override URL atau path file JWKS (mis. untuk pengujian lokal) |
 | `MCN_GUARD` | Tidak | `null` | Guard autentikasi Laravel untuk `/mcn/token` |
 | `MCN_CACHE_STORE` | Tidak | `null` | Cache store untuk JWKS, anti-replay `jti`, dan idempotency |
@@ -63,6 +71,17 @@ Verifikasi konfigurasi dengan:
 ```bash
 php artisan mcn:doctor
 ```
+
+## Lanjutan: kunci ES256 sendiri
+
+Pakai ini bila MCN tidak boleh memegang secret penandatangan Anda. Jalankan `php artisan mcn:keys`, daftarkan kunci publiknya lewat API MCN (`POST /api/tenants/{slug}/apps/{appId}/signing-keys` dengan `alg` `ES256`), lalu isi `.env`:
+
+```env
+MCN_PRIVATE_KEY=/path/to/storage/app/mcn/host_token_private.pem
+MCN_KEY_ID=k_abc123
+```
+
+`MCN_KEY_ID` adalah key ID yang dikembalikan MCN. Kosongkan `MCN_APP_SECRET`.
 
 ## Menulis Tool Pertama
 
