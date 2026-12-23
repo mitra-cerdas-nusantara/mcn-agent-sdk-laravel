@@ -100,7 +100,21 @@ class McnServiceProvider extends ServiceProvider
                 ->name('mcn.mcp');
 
             $router->get('/token', [Http\Controllers\HostTokenController::class, 'issue'])
+                ->middleware($this->hostTokenMiddleware())
                 ->name('mcn.token');
         });
+    }
+
+    /**
+     * A session guard can only see the login cookie behind the `web` group.
+     *
+     * @return list<string>
+     */
+    protected function hostTokenMiddleware(): array
+    {
+        $config = $this->app['config'];
+        $guard = $config->get('mcn.guard') ?: $config->get('auth.defaults.guard');
+
+        return $config->get("auth.guards.{$guard}.driver") === 'session' ? ['web'] : [];
     }
 }
