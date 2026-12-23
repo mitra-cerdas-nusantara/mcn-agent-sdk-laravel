@@ -43,7 +43,9 @@ MCN_APP_ID=8be60414-...
 MCN_APP_SECRET=k_abc123.x7Yq...
 ```
 
-Restart aplikasi, lalu nyalakan **Kenali user yang login** di halaman yang sama. Pengunjung yang belum login tetap bisa chat, tetapi hanya memakai [tool publik](#tool-publik-untuk-pengunjung). Tool lain butuh login.
+Restart aplikasi. Tidak ada tombol yang perlu dinyalakan: membuat secret sudah membuat widget mengenali user yang login. Karena itu, sampai `.env` terpasang dan aplikasi di-restart, user yang sudah login melihat error di widget. Pengunjung yang belum login tetap bisa chat, tetapi hanya memakai [tool publik](#tool-publik-untuk-pengunjung). Tool lain butuh login.
+
+Mencabut secret aktif terakhir membuat semua user dianggap pengunjung lagi.
 
 Untuk mengganti secret tanpa putus: buat secret baru, pasang di `.env`, restart, lalu cabut yang lama. Siapa pun yang memegang secret bisa mengaku sebagai user mana pun di widget App itu, jadi perlakukan seperti kata sandi.
 
