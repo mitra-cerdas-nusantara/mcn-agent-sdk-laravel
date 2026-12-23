@@ -14,7 +14,7 @@ $skeleton = 'vendor/orchestra/testbench-core/laravel'
 
 # Restored on exit so nothing leaks into the caller's window.
 $saved = @{}
-foreach ($name in 'DB_CONNECTION', 'DB_DATABASE', 'TESTBENCH_WORKING_PATH', 'MCN_ENDPOINT_URL') {
+foreach ($name in 'DB_CONNECTION', 'DB_DATABASE', 'TESTBENCH_WORKING_PATH', 'MCN_ENDPOINT_URL', 'APP_DEBUG', 'APP_KEY') {
     $saved[$name] = [Environment]::GetEnvironmentVariable($name)
 }
 
@@ -24,6 +24,13 @@ try {
     $env:DB_DATABASE = $db
     $env:TESTBENCH_WORKING_PATH = $root
     if (-not $env:MCN_ENDPOINT_URL) { $env:MCN_ENDPOINT_URL = "http://127.0.0.1:$Port/mcn/mcp" }
+    if (-not $env:APP_DEBUG) { $env:APP_DEBUG = 'true' }
+    # The skeleton has no .env, so an unset key makes every request fail.
+    if (-not $env:APP_KEY) {
+        $bytes = [byte[]]::new(32)
+        [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+        $env:APP_KEY = 'base64:' + [Convert]::ToBase64String($bytes)
+    }
 
     $isNew = -not (Test-Path $db)
     if ($isNew) {
