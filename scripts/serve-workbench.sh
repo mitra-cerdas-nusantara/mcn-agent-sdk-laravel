@@ -24,6 +24,9 @@ export TESTBENCH_WORKING_PATH="$root"
 export MCN_ENDPOINT_URL="${MCN_ENDPOINT_URL:-http://127.0.0.1:$port/mcn/mcp}"
 # Parallel workers are needed by the conformance case idempotency-inflight-conflict.
 export PHP_CLI_SERVER_WORKERS="${PHP_CLI_SERVER_WORKERS:-4}"
+export APP_DEBUG="${APP_DEBUG:-true}"
+# The skeleton has no .env, so an unset key makes every request fail.
+export APP_KEY="${APP_KEY:-$(php -r 'echo "base64:".base64_encode(random_bytes(32));')}"
 
 if [ ! -f "$db" ]; then
     mkdir -p "$(dirname "$db")"
