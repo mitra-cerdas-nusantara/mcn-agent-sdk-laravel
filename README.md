@@ -161,7 +161,7 @@ scripts/serve-workbench.sh          # Windows: .\scripts\serve-workbench.ps1
 node conformance/run.mjs --url http://127.0.0.1:8099/mcn/mcp --jwks conformance/keys.json
 ```
 
-> **Catatan Windows:** `php -S` bawaan di Windows berjalan single-threaded (`PHP_CLI_SERVER_WORKERS` hanya didukung di POSIX), sehingga kasus `idempotency-inflight-conflict` pada suite kesesuaian dapat gagal saat dijalankan terhadap satu proses server (hasil di Windows: 22/23). Untuk mengujinya secara paralel, jalankan suite di Linux/macOS atau WSL.
+> **Catatan Windows:** `php -S` bawaan di Windows berjalan single-threaded (`PHP_CLI_SERVER_WORKERS` hanya didukung di POSIX), sehingga kasus `idempotency-inflight-conflict` pada suite kesesuaian dapat gagal saat dijalankan terhadap satu proses server. Untuk mengujinya secara paralel, jalankan suite di Linux/macOS atau WSL.
 
 ## Kontrak Protokol & Sinkronisasi Suite Kesesuaian
 

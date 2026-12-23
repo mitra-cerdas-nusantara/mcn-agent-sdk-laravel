@@ -114,19 +114,28 @@ function mintToken(
   const rid = payloadOverrides.rid || crypto.randomUUID();
   const jti = payloadOverrides.jti || crypto.randomUUID();
   const isService = kind === "service";
+  const isBot = kind === "bot";
 
   const header = {
     alg,
     kid,
-    typ: isService ? "mcn-service+jwt" : "mcn-user+jwt",
+    typ: isService ? "mcn-service+jwt" : isBot ? "mcn-bot+jwt" : "mcn-user+jwt",
     ...headerOverrides,
   };
 
   const payload = {
     iss: issuer,
     aud: audience,
-    ...(isService ? {} : { sub: "conformance-user-1" }),
-    act: { sub: "mcn:bot:conformance-bot", mcn_user: "conformance-admin" },
+    ...(isService
+      ? {}
+      : { sub: isBot ? "mcn:bot:conformance-bot" : "conformance-user-1" }),
+    act: isBot
+      ? {
+          mcn_user: "conformance-admin",
+          mcn_username: "conformance",
+          bot_name: "Conformance Bot",
+        }
+      : { sub: "mcn:bot:conformance-bot", mcn_user: "conformance-admin" },
     tid: "tenant-conformance",
     scope: isService ? "tools:list" : "tools:call",
     iat: now - 5,
@@ -891,6 +900,44 @@ async function main() {
           };
         }
         return { ok: true, reason: "kid test-1 dan test-2 keduanya diterima" };
+      },
+    },
+    {
+      name: "bot-call-closed-tool",
+      run: async () => {
+        const { token, rid } = mintToken(keysCtx, { ...baseOpts, kind: "bot" });
+        const resp = await sendRpc({
+          url: args.url,
+          token,
+          method: "tools/call",
+          params: { name: "echo_user", arguments: {}, _meta: { requestId: rid } },
+          requestId: rid,
+        });
+        const code = getErrorCode(resp);
+        return code === "forbidden"
+          ? { ok: true, reason: "tool tanpa izin bot ditolak dengan forbidden" }
+          : { ok: false, reason: `ekspektasi forbidden, dapat ${code || resp.status}` };
+      },
+    },
+    {
+      name: "bot-call-open-tool",
+      run: async () => {
+        const { token, rid } = mintToken(keysCtx, { ...baseOpts, kind: "bot" });
+        const resp = await sendRpc({
+          url: args.url,
+          token,
+          method: "tools/call",
+          params: {
+            name: "write_once",
+            arguments: { key: `bot-${rid}` },
+            _meta: { requestId: rid },
+          },
+          requestId: rid,
+        });
+        if (resp.body?.error || !extractToolText(resp)) {
+          return { ok: false, reason: `gagal write_once: ${getErrorCode(resp) || resp.status}` };
+        }
+        return { ok: true, reason: "tool dengan izin bot mengembalikan hasil" };
       },
     },
   ];

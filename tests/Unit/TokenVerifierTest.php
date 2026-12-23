@@ -6,7 +6,7 @@ use Mcn\AgentSdk\Auth\JwksProvider;
 use Mcn\AgentSdk\Auth\TokenVerificationException;
 use Mcn\AgentSdk\Auth\TokenVerifier;
 
-test('verifies all 15 conformance vectors in conformance/vectors.json', function () {
+test('verifies all 19 conformance vectors in conformance/vectors.json', function () {
     $vectorsPath = realpath(__DIR__ . '/../../conformance/vectors.json');
     $keysPath = realpath(__DIR__ . '/../../conformance/keys.json');
 
