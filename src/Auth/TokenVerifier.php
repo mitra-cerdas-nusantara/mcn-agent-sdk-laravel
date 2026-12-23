@@ -10,6 +10,7 @@ class TokenVerifier
     public const MAX_TTL_SECONDS = 60;
     public const TYP_SERVICE = 'mcn-service+jwt';
     public const TYP_USER = 'mcn-user+jwt';
+    public const TYP_BOT = 'mcn-bot+jwt';
 
     public function __construct(
         protected JwksProvider $jwks,
@@ -131,7 +132,21 @@ class TokenVerifier
             if (!is_string($sub) || trim($sub) === '') {
                 throw TokenVerificationException::unauthorized('Missing sub in user token');
             }
+            if (str_starts_with($sub, BotPrincipal::SUB_PREFIX)) {
+                throw TokenVerificationException::unauthorized('User token sub uses the reserved bot prefix');
+            }
             $kind = 'user';
+        } elseif ($typ === self::TYP_BOT) {
+            if ($scope !== 'tools:call') {
+                throw TokenVerificationException::unauthorized('Invalid scope for bot token');
+            }
+            $sub = $claims['sub'] ?? null;
+            if (!is_string($sub)
+                || !str_starts_with($sub, BotPrincipal::SUB_PREFIX)
+                || trim(substr($sub, strlen(BotPrincipal::SUB_PREFIX))) === '') {
+                throw TokenVerificationException::unauthorized('Invalid sub in bot token');
+            }
+            $kind = 'bot';
         } else {
             throw TokenVerificationException::unauthorized('Invalid JWT typ');
         }

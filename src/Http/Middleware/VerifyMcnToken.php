@@ -5,6 +5,7 @@ namespace Mcn\AgentSdk\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Mcn\AgentSdk\Auth\BotPrincipal;
 use Mcn\AgentSdk\Auth\TokenVerificationException;
 use Mcn\AgentSdk\Auth\TokenVerifier;
 use Mcn\AgentSdk\Auth\UserResolver;
@@ -52,10 +53,24 @@ class VerifyMcnToken
             Auth::setUser($user);
 
             $request->attributes->set('mcn.user', $user);
+        } elseif ($verified['kind'] === 'bot') {
+            // Auth::user() stays empty so Auth::id() never writes "mcn:bot:..." into a user foreign key.
+            $this->forgetUsers();
+            $request->attributes->set('mcn.user', BotPrincipal::fromClaims($verified['claims']));
         }
 
         $request->attributes->set('mcn.auth', $verified);
 
         return $next($request);
+    }
+
+    protected function forgetUsers(): void
+    {
+        foreach (array_unique([config('mcn.guard') ?: null, null]) as $name) {
+            $guard = Auth::guard($name);
+            if (method_exists($guard, 'forgetUser')) {
+                $guard->forgetUser();
+            }
+        }
     }
 }
