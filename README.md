@@ -7,7 +7,7 @@ Setiap panggilan tool dikirim oleh MCN dengan JWT ES256 yang diverifikasi terhad
 ## Persyaratan
 
 - PHP `>= 8.2`
-- Laravel `11.x` atau `12.x`
+- Laravel `11.x`, `12.x`, atau `13.x`
 - Akses baca ke repositori privat `mitra-cerdas-nusantara/mcn-agent-sdk-laravel` (deploy key atau token GitHub di `auth.json` yang diberikan oleh MCN)
 
 ## Instalasi via Composer VCS
