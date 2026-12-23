@@ -42,9 +42,11 @@ Kode keluar:
 
 ## Kontrak Tool Uji
 
-Suite `run.mjs` memanggil empat tool khusus untuk menguji isolasi identitas, panggilan bot, replay `jti`, idempotensi, konflik in-flight, dan batas ukuran hasil.
+Suite `run.mjs` memanggil empat tool khusus untuk menguji isolasi identitas, panggilan bot, replay `jti`, idempotensi, konflik in-flight, batas ukuran hasil, dan akses tamu.
 
 `write_once` wajib dibuka untuk bot (`annotations.bot: true`) dan `echo_user` tertutup. Token bot (`mcn-bot+jwt`) yang memanggil `echo_user` harus dijawab `forbidden`, dan yang memanggil `write_once` harus mendapat hasil.
+
+`big_result` wajib dibuka untuk tamu (`annotations.guest: true`) dan `echo_user` tertutup. Token tamu (`mcn-guest+jwt`) yang memanggil `echo_user` harus dijawab `forbidden`, dan yang memanggil `big_result` dengan `bytes` kecil harus mendapat hasil.
 
 | Nama Tool | `annotations.risk` | Argumen (`inputSchema`) | Perilaku yang Diharapkan |
 |---|---|---|---|
@@ -65,4 +67,4 @@ Suite `run.mjs` memanggil empat tool khusus untuk menguji isolasi identitas, pan
   ```bash
   yarn test server/__tests__/sdk
   ```
-  Tes ini memverifikasi seluruh 19 vektor token di `vectors.json` menggunakan verifikator referensi `node:crypto` dan memastikan `run.mjs` keluar dengan kode `2` serta pesan `server tidak terjangkau` saat diarahkan ke URL kosong (`http://127.0.0.1:1`).
+  Tes ini memverifikasi seluruh 23 vektor token di `vectors.json` menggunakan verifikator referensi `node:crypto` dan memastikan `run.mjs` keluar dengan kode `2` serta pesan `server tidak terjangkau` saat diarahkan ke URL kosong (`http://127.0.0.1:1`).

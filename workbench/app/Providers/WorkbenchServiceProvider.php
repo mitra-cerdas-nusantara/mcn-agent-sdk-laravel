@@ -115,6 +115,7 @@ class WorkbenchServiceProvider extends ServiceProvider
             ->describe('Menghasilkan payload teks besar untuk menguji batas result_too_large.')
             ->param('bytes', 'integer', 'Jumlah byte output yang diminta', required: false)
             ->risk('read')
+            ->allowGuest()
             ->handle(function (array $args) {
                 $bytes = max(1, (int) ($args['bytes'] ?? 150000));
                 return str_repeat('X', $bytes);
