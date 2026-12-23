@@ -91,6 +91,26 @@ php artisan mcn:tools
 php artisan mcn:tools --run=cek_status_pengajuan --as=1 --args='{"kode":"KJ-2026-001"}'
 ```
 
+## Menjalankan workbench
+
+Workbench adalah aplikasi Laravel contoh di dalam repo ini. Jalankan lewat skrip, bukan `testbench serve`:
+
+```powershell
+# Windows PowerShell
+$env:MCN_URL="http://localhost:3001"
+$env:MCN_ENDPOINT_URL="http://127.0.0.1:8099/mcn/mcp"
+.\scripts\serve-workbench.ps1            # -Port 8099, -NoSeed untuk mempertahankan data
+```
+
+```bash
+# Linux / macOS
+MCN_URL=http://localhost:3001 scripts/serve-workbench.sh   # --port 8099, --no-seed
+```
+
+Skrip menjalankan `migrate:fresh` + seeder ke `storage/workbench.sqlite` (di-gitignore), lalu `php -S` dengan `variables_order=EGPCS`. Alasannya: dengan `variables_order=GPCS` (bawaan banyak `php.ini`), `env()` kosong di request HTTP sehingga `MCN_URL` diam-diam diabaikan, dan database default testbench (SQLite `:memory:`) hilang sebelum server jalan.
+
+Buka `http://127.0.0.1:8099/` untuk melihat `issuer`, `audience`, `jwks_uri`, dan koneksi database yang **benar-benar dipakai server HTTP** (hanya tampil saat `app.debug`). `mcn:doctor` hanya memeriksa jalur CLI. Kosongkan `MCN_URL` untuk memakai nilai default suite kesesuaian.
+
 ## Menjalankan Tes Pest & Suite Kesesuaian
 
 Pasang dependensi dev lalu jalankan tes Pest:
@@ -103,14 +123,15 @@ vendor/bin/pest
 Menjalankan suite kesesuaian (`conformance/run.mjs`, di-pin ke protokol versi `1` sesuai `conformance/PROTOCOL_VERSION`) terhadap workbench Orchestra Testbench:
 
 ```bash
-# Linux / macOS (aktifkan worker agar uji idempotency-inflight-conflict berjalan paralel)
-PHP_CLI_SERVER_WORKERS=4 php vendor/bin/testbench serve --host=127.0.0.1 --port=8099
+# Jendela tanpa MCN_URL. Skrip .sh sudah memakai PHP_CLI_SERVER_WORKERS=4
+# agar uji idempotency-inflight-conflict berjalan paralel.
+scripts/serve-workbench.sh          # Windows: .\scripts\serve-workbench.ps1
 
 # Di terminal lain dari root repo SDK
 node conformance/run.mjs --url http://127.0.0.1:8099/mcn/mcp --jwks conformance/keys.json
 ```
 
-> **Catatan Windows:** `php -S` bawaan di Windows berjalan single-threaded (`PHP_CLI_SERVER_WORKERS` hanya didukung di POSIX), sehingga kasus `idempotency-inflight-conflict` pada suite kesesuaian dapat gagal saat dijalankan terhadap satu proses `testbench serve`. Untuk mengujinya secara paralel di Windows, jalankan dua instance `testbench serve` di balik reverse proxy lokal.
+> **Catatan Windows:** `php -S` bawaan di Windows berjalan single-threaded (`PHP_CLI_SERVER_WORKERS` hanya didukung di POSIX), sehingga kasus `idempotency-inflight-conflict` pada suite kesesuaian dapat gagal saat dijalankan terhadap satu proses server (hasil di Windows: 22/23). Untuk mengujinya secara paralel, jalankan suite di Linux/macOS atau WSL.
 
 ## Kontrak Protokol & Sinkronisasi Suite Kesesuaian
 
