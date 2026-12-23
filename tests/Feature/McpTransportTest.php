@@ -48,6 +48,87 @@ test('handles initialize and rejects unsupported protocol version', function () 
     $bad->assertStatus(400)->assertJsonPath('error.data.code', 'unsupported_protocol_version');
 });
 
+// Added by Bug investigation
+test('accepts supported dated MCP protocol versions and echoes requested version', function (string $version) {
+    $jwt = $this->mintTestJwt($this->privatePem, ['typ' => 'mcn-service+jwt']);
+
+    $resp = $this->postJson('/mcn/mcp', [
+        'jsonrpc' => '2.0',
+        'id' => 'mcp-ver-1',
+        'method' => 'initialize',
+        'params' => ['protocolVersion' => $version],
+    ], [
+        'Authorization' => "Bearer {$jwt}",
+        'MCN-Protocol-Version' => '1',
+    ]);
+
+    $resp->assertStatus(200)->assertJsonPath('result.protocolVersion', $version);
+})->with([
+    '2025-11-25',
+    '2025-06-18',
+    '2025-03-26',
+    '2024-11-05',
+    '2024-10-07',
+]);
+
+// Added by Bug investigation
+test('rejects unsupported initialize protocolVersion 2 and non-1 MCN-Protocol-Version header', function () {
+    $jwt = $this->mintTestJwt($this->privatePem, ['typ' => 'mcn-service+jwt']);
+    $badParam = $this->postJson('/mcn/mcp', [
+        'jsonrpc' => '2.0',
+        'id' => 'bad-ver-1',
+        'method' => 'initialize',
+        'params' => ['protocolVersion' => '2'],
+    ], [
+        'Authorization' => "Bearer {$jwt}",
+        'MCN-Protocol-Version' => '1',
+    ]);
+
+    $badParam->assertStatus(400)->assertJsonPath('error.data.code', 'unsupported_protocol_version');
+
+    $jwt2 = $this->mintTestJwt($this->privatePem, ['typ' => 'mcn-service+jwt']);
+    $badFuture = $this->postJson('/mcn/mcp', [
+        'jsonrpc' => '2.0',
+        'id' => 'bad-ver-2',
+        'method' => 'initialize',
+        'params' => ['protocolVersion' => '2020-01-01'],
+    ], [
+        'Authorization' => "Bearer {$jwt2}",
+        'MCN-Protocol-Version' => '1',
+    ]);
+
+    $badFuture->assertStatus(400)->assertJsonPath('error.data.code', 'unsupported_protocol_version');
+
+    $jwt3 = $this->mintTestJwt($this->privatePem, ['typ' => 'mcn-service+jwt']);
+    $badHeader = $this->postJson('/mcn/mcp', [
+        'jsonrpc' => '2.0',
+        'id' => 'bad-hdr-1',
+        'method' => 'initialize',
+        'params' => ['protocolVersion' => '2025-11-25'],
+    ], [
+        'Authorization' => "Bearer {$jwt3}",
+        'MCN-Protocol-Version' => '2',
+    ]);
+
+    $badHeader->assertStatus(400)->assertJsonPath('error.data.code', 'unsupported_protocol_version');
+});
+
+// Added by Bug investigation
+test('handles notifications/initialized with 202 Accepted and empty body for service token', function () {
+    $jwt = $this->mintTestJwt($this->privatePem, ['typ' => 'mcn-service+jwt']);
+
+    $resp = $this->postJson('/mcn/mcp', [
+        'jsonrpc' => '2.0',
+        'method' => 'notifications/initialized',
+    ], [
+        'Authorization' => "Bearer {$jwt}",
+        'MCN-Protocol-Version' => '1',
+    ]);
+
+    $resp->assertStatus(202);
+    expect($resp->getContent())->toBe('');
+});
+
 test('handles tools/list and enforces idempotency replay and conflict on write tools', function () {
     $executions = 0;
 

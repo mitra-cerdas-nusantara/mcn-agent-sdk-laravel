@@ -11,10 +11,18 @@ use Mcn\AgentSdk\Tools\RegisteredTool;
 use Mcn\AgentSdk\Tools\ToolExecutionException;
 use Mcn\AgentSdk\Tools\ToolExecutor;
 use Mcn\AgentSdk\Tools\ToolRegistry;
+use Symfony\Component\HttpFoundation\Response;
 
 class McpController
 {
     public const SUPPORTED_PROTOCOL_VERSION = '1';
+    public const SUPPORTED_MCP_PROTOCOL_VERSIONS = [
+        '2025-11-25',
+        '2025-06-18',
+        '2025-03-26',
+        '2024-11-05',
+        '2024-10-07',
+    ];
     public const IDEMPOTENCY_TTL_SECONDS = 86400;
 
     public function __construct(
@@ -24,7 +32,7 @@ class McpController
     ) {
     }
 
-    public function handle(Request $request): JsonResponse
+    public function handle(Request $request): Response
     {
         $rpcId = $request->input('id');
         $method = (string) $request->input('method', '');
@@ -40,6 +48,7 @@ class McpController
 
         return match ($method) {
             'initialize' => $this->handleInitialize($rpcId, $params),
+            'notifications/initialized' => response()->noContent(202),
             'tools/list' => $this->handleToolsList($rpcId),
             'tools/call' => $this->handleToolsCall($request, $rpcId, $params),
             default => JsonRpcError::response($rpcId, 'not_found', 'Unknown JSON-RPC method'),
@@ -49,15 +58,27 @@ class McpController
     protected function handleInitialize(mixed $rpcId, array $params): JsonResponse
     {
         $requestedVersion = $params['protocolVersion'] ?? null;
-        if ($requestedVersion !== null && (string) $requestedVersion !== self::SUPPORTED_PROTOCOL_VERSION) {
-            return JsonRpcError::response($rpcId, 'unsupported_protocol_version', 'Unsupported MCN protocol version');
+        $negotiatedVersion = self::SUPPORTED_PROTOCOL_VERSION;
+
+        if ($requestedVersion !== null) {
+            if (!is_scalar($requestedVersion) || is_bool($requestedVersion)) {
+                return JsonRpcError::response($rpcId, 'unsupported_protocol_version', 'Unsupported MCN protocol version');
+            }
+
+            $version = (string) $requestedVersion;
+            $supported = [self::SUPPORTED_PROTOCOL_VERSION, ...self::SUPPORTED_MCP_PROTOCOL_VERSIONS];
+            if (!in_array($version, $supported, true)) {
+                return JsonRpcError::response($rpcId, 'unsupported_protocol_version', 'Unsupported MCN protocol version');
+            }
+
+            $negotiatedVersion = $version;
         }
 
         return response()->json([
             'jsonrpc' => '2.0',
             'id' => $rpcId,
             'result' => [
-                'protocolVersion' => self::SUPPORTED_PROTOCOL_VERSION,
+                'protocolVersion' => $negotiatedVersion,
                 'capabilities' => [
                     'tools' => (object) [],
                 ],

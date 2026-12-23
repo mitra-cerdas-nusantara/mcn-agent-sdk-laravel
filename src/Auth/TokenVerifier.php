@@ -119,7 +119,7 @@ class TokenVerifier
             if ($method === 'tools/call') {
                 throw TokenVerificationException::forbidden('Service token cannot invoke tools/call');
             }
-            if (!in_array($method, ['initialize', 'tools/list'], true)) {
+            if (!in_array($method, ['initialize', 'notifications/initialized', 'tools/list'], true)) {
                 throw TokenVerificationException::forbidden('Method not allowed for service token');
             }
             $kind = 'service';
