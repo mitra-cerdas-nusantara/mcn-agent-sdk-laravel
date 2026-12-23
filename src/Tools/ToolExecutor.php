@@ -5,9 +5,15 @@ namespace Mcn\AgentSdk\Tools;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Validation\ValidationException;
+use Mcn\AgentSdk\Auth\BotPrincipal;
+use Mcn\AgentSdk\Logging\McnAuditLogger;
 
 class ToolExecutor
 {
+    public function __construct(protected McnAuditLogger $logger = new McnAuditLogger())
+    {
+    }
+
     public function execute(RegisteredTool $tool, array $arguments, mixed $user): mixed
     {
         $this->validateArguments($tool->inputSchema, $arguments);
@@ -23,6 +29,14 @@ class ToolExecutor
         } catch (ValidationException $e) {
             $first = collect($e->errors())->flatten()->first();
             throw ToolExecutionException::invalidArguments(is_string($first) ? $first : 'Invalid arguments');
+        } catch (\TypeError $e) {
+            // Gates and handlers typed against the tenant's User model reject a bot this way.
+            if ($user instanceof BotPrincipal) {
+                $this->logger->logBotTypeError($tool->name, $e->getMessage());
+                throw ToolExecutionException::forbidden('This tool does not accept a bot yet');
+            }
+
+            throw ToolExecutionException::internal('Internal server error');
         } catch (\Throwable) {
             throw ToolExecutionException::internal('Internal server error');
         }

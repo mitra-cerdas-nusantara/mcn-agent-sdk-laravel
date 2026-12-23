@@ -31,6 +31,12 @@ abstract class McnTool
         return '1.0.0';
     }
 
+    /** Return true to let an MCN bot run this tool without a tenant user. */
+    public function allowBot(): bool
+    {
+        return false;
+    }
+
     abstract public function handle(array $args, mixed $user): mixed;
 
     public function toRegisteredTool(): RegisteredTool
@@ -64,6 +70,7 @@ abstract class McnTool
                 'risk' => $this->risk(),
                 'idempotent' => $this->idempotent(),
                 'version' => $this->version(),
+                'bot' => $this->allowBot(),
             ],
             handler: fn (array $args, mixed $user) => $this->handle($args, $user),
         );

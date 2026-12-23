@@ -8,7 +8,7 @@ class RegisteredTool
 {
     /**
      * @param  array<string, mixed>  $inputSchema
-     * @param  array{risk: string, idempotent: bool, version: string}  $annotations
+     * @param  array{risk: string, idempotent: bool, version: string, bot?: bool}  $annotations
      */
     public function __construct(
         public readonly string $name,
@@ -22,6 +22,11 @@ class RegisteredTool
     public function risk(): string
     {
         return $this->annotations['risk'] ?? 'write';
+    }
+
+    public function allowsBot(): bool
+    {
+        return (bool) ($this->annotations['bot'] ?? false);
     }
 
     public function isWriteLike(): bool
@@ -38,7 +43,7 @@ class RegisteredTool
             'name' => $this->name,
             'description' => $this->description,
             'inputSchema' => $this->inputSchema,
-            'annotations' => $this->annotations,
+            'annotations' => [...$this->annotations, 'bot' => $this->allowsBot()],
         ];
     }
 }

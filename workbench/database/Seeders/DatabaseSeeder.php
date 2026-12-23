@@ -34,14 +34,6 @@ class DatabaseSeeder extends Seeder
             'is_active' => true,
         ]);
 
-        User::updateOrCreate(['id' => 'bot-1'], [
-            'name' => 'MCN Bot Account',
-            'email' => 'bot@example.test',
-            'password' => bcrypt('password'),
-            'role' => 'staff',
-            'is_active' => true,
-        ]);
-
         Submission::updateOrCreate(['code' => 'KJ-2026-001'], [
             'user_id' => 'staff-1',
             'title' => 'Pengajuan Cuti Staff 1',
