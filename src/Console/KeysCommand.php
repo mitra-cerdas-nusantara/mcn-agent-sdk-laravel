@@ -41,11 +41,14 @@ class KeysCommand extends Command
 
         $this->info("Private key saved to: {$path}");
         $this->line('');
-        $this->info('Set in .env:');
-        $this->line("MCN_PRIVATE_KEY={$path}");
-        $this->line('MCN_KEY_ID=default');
+        $this->warn('Optional: you only need your own key if MCN must never hold your signing secret.');
+        $this->line('Otherwise create MCN_APP_SECRET in MCN: Pengaturan App -> Login user.');
         $this->line('');
-        $this->info('Public key (paste into MCN App Signing Keys):');
+        $this->info('Set in .env (leave MCN_APP_SECRET empty, it takes precedence):');
+        $this->line("MCN_PRIVATE_KEY={$path}");
+        $this->line('MCN_KEY_ID=<key ID returned by MCN>');
+        $this->line('');
+        $this->info('Public key (register it through the MCN API with alg ES256):');
         $this->line($publicPem);
 
         return self::SUCCESS;

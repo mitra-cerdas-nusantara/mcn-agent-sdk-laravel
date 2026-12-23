@@ -32,6 +32,10 @@ return [
     // Public ID aplikasi di MCN (MCN_APP_ID).
     'app_public_id' => env('MCN_APP_ID', ''),
 
+    // Secret App dari MCN (MCN_APP_SECRET=<key ID>.<secret>) untuk menandatangani host token dengan HS256.
+    'app_secret' => env('MCN_APP_SECRET', null),
+
+    // Opsional, dipakai bila MCN_APP_SECRET kosong.
     // Kunci privat ES256 (MCN_PRIVATE_KEY: PEM string atau path ke berkas PEM) untuk menandatangani host token.
     'host_token_key' => env('MCN_PRIVATE_KEY', null),
 

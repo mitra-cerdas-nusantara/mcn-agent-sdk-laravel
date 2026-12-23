@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - JSON-RPC 2.0 Streamable HTTP transport (`POST /mcn/mcp`) with `initialize`, `tools/list`, `tools/call`, idempotency key caching, in-flight conflict detection, timeout, and result size limits.
 - Host token endpoint (`GET /mcn/token`) issuing short-lived ES256 JWTs for authenticated users.
 - Artisan commands: `mcn:install`, `mcn:keys`, `mcn:tools`, and `mcn:doctor`.
+- `MCN_APP_SECRET` (`<key ID>.<secret>` from the MCN dashboard) signs host tokens with HS256 and takes precedence over `MCN_PRIVATE_KEY`, which is now optional. `mcn:doctor` checks its format.
 - Structured JSON `mcn` audit logger with SHA-256 hashed write tool arguments.
 - Orchestra Testbench workbench and pinned Protocol v1 conformance suite (`conformance/`).
 - Bot tokens (`mcn-bot+jwt`): handlers receive a `BotPrincipal`, without a row in the tenant's users table.

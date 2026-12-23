@@ -26,7 +26,8 @@ test('mcn:keys generates ES256 keypair and refuses overwrite without --force', f
 
     $this->artisan('mcn:keys', ['--path' => $keyPath])
         ->expectsOutputToContain('MCN_PRIVATE_KEY=')
-        ->expectsOutputToContain('MCN_KEY_ID=default')
+        ->expectsOutputToContain('MCN_KEY_ID=<key ID returned by MCN>')
+        ->expectsOutputToContain('Optional')
         ->expectsOutputToContain('BEGIN PUBLIC KEY')
         ->assertExitCode(0);
 
@@ -102,6 +103,36 @@ test('mcn:doctor warns with new env names when config is missing', function () {
         ->expectsOutputToContain('[FAIL] MCN_URL (mcn.issuer) must be configured.')
         ->expectsOutputToContain('[FAIL] MCN_ENDPOINT_URL (mcn.audience) is empty. Set APP_URL or MCN_ENDPOINT_URL.')
         ->expectsOutputToContain('[WARN] MCN_APP_ID (mcn.app_public_id) is empty (required for /mcn/token).')
-        ->expectsOutputToContain('[WARN] MCN_PRIVATE_KEY (mcn.host_token_key) is not configured.')
+        ->expectsOutputToContain('[WARN] MCN_APP_SECRET is not configured. Create one in MCN: Pengaturan App -> Login user.')
         ->assertExitCode(1);
+});
+
+function configureDoctor(array $keys, ?string $appSecret): void
+{
+    Mcn::clear();
+    config()->set('mcn.issuer', 'https://mcn.example.test');
+    config()->set('mcn.audience', 'https://tenant.example.test/mcn/mcp');
+    config()->set('mcn.app_public_id', 'app_123');
+    config()->set('mcn.jwks_uri', $keys['jwksPath']);
+    config()->set('mcn.host_token_key', null);
+    config()->set('mcn.app_secret', $appSecret);
+}
+
+test('mcn:doctor accepts a well-formed MCN_APP_SECRET and never prints it', function () {
+    configureDoctor($this->createTestKeyPair(), 'k_abc.Sup3rS3cret');
+
+    expect(Artisan::call('mcn:doctor'))->toBe(0);
+    expect(Artisan::output())
+        ->toContain('[OK] MCN_APP_SECRET is well formed.')
+        ->not->toContain('Sup3rS3cret')
+        ->not->toContain('[WARN] MCN_APP_SECRET');
+});
+
+test('mcn:doctor fails on a malformed MCN_APP_SECRET and never prints it', function () {
+    configureDoctor($this->createTestKeyPair(), 'Sup3rS3cret');
+
+    expect(Artisan::call('mcn:doctor'))->toBe(1);
+    expect(Artisan::output())
+        ->toContain('[FAIL] MCN_APP_SECRET must be <key ID>.<secret>')
+        ->not->toContain('Sup3rS3cret');
 });
