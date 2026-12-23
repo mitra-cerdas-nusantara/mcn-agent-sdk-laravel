@@ -41,6 +41,10 @@ class KeysCommand extends Command
 
         $this->info("Private key saved to: {$path}");
         $this->line('');
+        $this->info('Set in .env:');
+        $this->line("MCN_PRIVATE_KEY={$path}");
+        $this->line('MCN_KEY_ID=default');
+        $this->line('');
         $this->info('Public key (paste into MCN App Signing Keys):');
         $this->line($publicPem);
 

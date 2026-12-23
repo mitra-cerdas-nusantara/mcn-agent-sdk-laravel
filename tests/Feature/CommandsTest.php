@@ -24,6 +24,8 @@ test('mcn:keys generates ES256 keypair and refuses overwrite without --force', f
     $keyPath = sys_get_temp_dir() . '/mcn-key-' . uniqid() . '.pem';
 
     $this->artisan('mcn:keys', ['--path' => $keyPath])
+        ->expectsOutputToContain('MCN_PRIVATE_KEY=')
+        ->expectsOutputToContain('MCN_KEY_ID=default')
         ->expectsOutputToContain('BEGIN PUBLIC KEY')
         ->assertExitCode(0);
 
@@ -78,6 +80,24 @@ test('mcn:doctor validates config, jwks, host key, and tools', function () {
     config()->set('mcn.host_token_key', $keys['privatePem']);
 
     $this->artisan('mcn:doctor')
+        ->expectsOutputToContain('[OK] Config MCN_URL=https://mcn.example.test, MCN_ENDPOINT_URL=https://tenant.example.test/mcn/mcp')
         ->expectsOutputToContain('[OK] Host token private key is valid.')
         ->assertExitCode(0);
+});
+
+test('mcn:doctor warns with new env names when config is missing', function () {
+    Mcn::clear();
+
+    config()->set('mcn.issuer', '');
+    config()->set('mcn.audience', '');
+    config()->set('mcn.app_public_id', '');
+    config()->set('mcn.host_token_key', '');
+    config()->set('mcn.jwks_uri', '');
+
+    $this->artisan('mcn:doctor')
+        ->expectsOutputToContain('[FAIL] MCN_URL (mcn.issuer) must be configured.')
+        ->expectsOutputToContain('[FAIL] MCN_ENDPOINT_URL (mcn.audience) is empty. Set APP_URL or MCN_ENDPOINT_URL.')
+        ->expectsOutputToContain('[WARN] MCN_APP_ID (mcn.app_public_id) is empty (required for /mcn/token).')
+        ->expectsOutputToContain('[WARN] MCN_PRIVATE_KEY (mcn.host_token_key) is not configured.')
+        ->assertExitCode(1);
 });

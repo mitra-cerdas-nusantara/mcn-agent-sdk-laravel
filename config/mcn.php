@@ -1,31 +1,42 @@
 <?php
 
+$mcnRoutePrefix = trim((string) env('MCN_ROUTE_PREFIX', 'mcn'), '/');
+$mcnAppUrl = rtrim(trim((string) env('APP_URL', '')), '/');
+$mcnDefaultEndpointUrl = $mcnAppUrl !== ''
+    ? $mcnAppUrl . ($mcnRoutePrefix !== '' ? '/' . $mcnRoutePrefix : '') . '/mcp'
+    : '';
+$mcnEndpointUrl = env('MCN_ENDPOINT_URL');
+
 return [
     /*
     |--------------------------------------------------------------------------
-    | MCN Issuer & JWKS
+    | MCN URL & JWKS
     |--------------------------------------------------------------------------
     */
-    'issuer' => env('MCN_ISSUER', ''),
+    // URL dasar MCN (MCN_URL). Harus sama persis dengan MCN_SDK_ISSUER di server MCN.
+    'issuer' => env('MCN_URL', ''),
 
-    // URL JWKS publik MCN (default: {issuer}/.well-known/mcn-sdk-jwks.json) atau path berkas lokal untuk pengujian.
+    // URL JWKS publik MCN (default: {MCN_URL}/.well-known/mcn-sdk-jwks.json) atau path berkas lokal untuk pengujian.
     'jwks_uri' => env('MCN_JWKS_URI', null),
 
-    // Identitas server tenant ini (cocok dengan klaim `aud` JWT dari MCN).
-    'audience' => env('MCN_AUDIENCE', ''),
+    // Endpoint MCP server tenant ini (MCN_ENDPOINT_URL, opsional). Default: {APP_URL}/{route_prefix}/mcp.
+    'audience' => is_string($mcnEndpointUrl) && trim($mcnEndpointUrl) !== ''
+        ? trim($mcnEndpointUrl)
+        : $mcnDefaultEndpointUrl,
 
     /*
     |--------------------------------------------------------------------------
     | Host Token (Tenant -> MCN)
     |--------------------------------------------------------------------------
     */
-    'app_public_id' => env('MCN_APP_PUBLIC_ID', ''),
+    // Public ID aplikasi di MCN (MCN_APP_ID).
+    'app_public_id' => env('MCN_APP_ID', ''),
 
-    // Kunci privat ES256 (PEM string atau path ke berkas PEM) untuk menandatangani host token.
-    'host_token_key' => env('MCN_HOST_TOKEN_KEY', null),
+    // Kunci privat ES256 (MCN_PRIVATE_KEY: PEM string atau path ke berkas PEM) untuk menandatangani host token.
+    'host_token_key' => env('MCN_PRIVATE_KEY', null),
 
-    // Key ID (`kid`) pada header JWT host token.
-    'host_token_kid' => env('MCN_HOST_TOKEN_KID', 'default'),
+    // Key ID (`kid`) pada header JWT host token (MCN_KEY_ID).
+    'host_token_kid' => env('MCN_KEY_ID', 'default'),
 
     /*
     |--------------------------------------------------------------------------

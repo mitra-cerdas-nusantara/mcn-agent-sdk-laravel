@@ -11,7 +11,7 @@ Suite ini menguji kepatuhan implementasi Tenant SDK di bahasa pemrograman apa pu
 Agar server SDK yang diuji dapat memverifikasi token yang dicetak oleh `run.mjs`:
 
 1. **JWKS Issuer:** Konfigurasikan server uji agar mempercayai objek `jwks` dari `sdk/conformance/keys.json` (memuat dua kunci ES256: `test-1` dan `test-2` untuk menguji rotasi `kid`).
-2. **Issuer & Audience:** Samakan `MCN_ISSUER` (default: `https://mcn.example.test`) dan `MCN_AUDIENCE` (default: sama dengan nilai `--url`) dengan argumen yang diberikan ke `run.mjs`.
+2. **Issuer & Audience:** Samakan konfigurasi issuer (`MCN_URL` di SDK Laravel; default workbench: `https://mcn.example.test`) dan audience/endpoint (`MCN_ENDPOINT_URL` di SDK Laravel; default: sama dengan nilai `--url`) dengan argumen yang diberikan ke `run.mjs`.
 3. **Batas Ukuran Hasil:** Gunakan batas default `100 KB` (atau lebih kecil dari `150.000` byte) agar kasus `big_result` memicu `result_too_large`.
 4. **Tool Uji Terdaftar:** Server uji harus mendaftarkan keempat tool uji berikut (lihat bagian kontrak di bawah).
 

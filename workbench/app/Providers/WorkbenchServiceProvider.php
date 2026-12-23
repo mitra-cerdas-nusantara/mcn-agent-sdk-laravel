@@ -22,12 +22,17 @@ class WorkbenchServiceProvider extends ServiceProvider
     {
         Gate::policy(Submission::class, SubmissionPolicy::class);
 
+        $mcnUrl = env('MCN_URL');
+        $hasMcnUrl = is_string($mcnUrl) && trim($mcnUrl) !== '';
         $keysPath = realpath(__DIR__ . '/../../../conformance/keys.json');
+
         config()->set('auth.providers.users.model', User::class);
-        config()->set('mcn.issuer', env('MCN_ISSUER', 'https://mcn.example.test'));
-        config()->set('mcn.audience', env('MCN_AUDIENCE', 'http://127.0.0.1:8099/mcn/mcp'));
-        config()->set('mcn.jwks_uri', env('MCN_JWKS_URI', $keysPath ?: ''));
-        config()->set('mcn.app_public_id', env('MCN_APP_PUBLIC_ID', 'workbench-app'));
+        config()->set('mcn.issuer', $hasMcnUrl ? trim($mcnUrl) : 'https://mcn.example.test');
+        config()->set('mcn.audience', env('MCN_ENDPOINT_URL') ?: 'http://127.0.0.1:8099/mcn/mcp');
+        if (!$hasMcnUrl) {
+            config()->set('mcn.jwks_uri', env('MCN_JWKS_URI', $keysPath ?: ''));
+        }
+        config()->set('mcn.app_public_id', env('MCN_APP_ID') ?: 'workbench-app');
         config()->set('mcn.cache_store', env('MCN_CACHE_STORE', 'file'));
         config()->set('mcn.user_resolver', function (string $sub) {
             if (class_exists(User::class)) {

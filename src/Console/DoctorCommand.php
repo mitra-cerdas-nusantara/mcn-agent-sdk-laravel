@@ -21,15 +21,22 @@ class DoctorCommand extends Command
         $audience = (string) config('mcn.audience', '');
         $appPublicId = (string) config('mcn.app_public_id', '');
 
-        if ($issuer === '' || $audience === '') {
-            $this->error('[FAIL] mcn.issuer and mcn.audience must be configured.');
+        if ($issuer === '') {
+            $this->error('[FAIL] MCN_URL (mcn.issuer) must be configured.');
             $hasFailure = true;
-        } else {
-            $this->info("[OK] Config issuer={$issuer}, audience={$audience}");
+        }
+
+        if ($audience === '') {
+            $this->error('[FAIL] MCN_ENDPOINT_URL (mcn.audience) is empty. Set APP_URL or MCN_ENDPOINT_URL.');
+            $hasFailure = true;
+        }
+
+        if ($issuer !== '' && $audience !== '') {
+            $this->info("[OK] Config MCN_URL={$issuer}, MCN_ENDPOINT_URL={$audience}");
         }
 
         if ($appPublicId === '') {
-            $this->warn('[WARN] mcn.app_public_id is empty (required for /mcn/token).');
+            $this->warn('[WARN] MCN_APP_ID (mcn.app_public_id) is empty (required for /mcn/token).');
         }
 
         // 2. JWKS reachability & clock skew
@@ -83,7 +90,7 @@ class DoctorCommand extends Command
         // 4. Host token key validity
         $keyConfig = (string) config('mcn.host_token_key', '');
         if ($keyConfig === '') {
-            $this->warn('[WARN] mcn.host_token_key is not configured.');
+            $this->warn('[WARN] MCN_PRIVATE_KEY (mcn.host_token_key) is not configured.');
         } else {
             $pem = (!str_contains($keyConfig, 'BEGIN ') && is_file($keyConfig))
                 ? (string) file_get_contents($keyConfig)
@@ -92,7 +99,7 @@ class DoctorCommand extends Command
             if (openssl_pkey_get_private($pem) !== false) {
                 $this->info('[OK] Host token private key is valid.');
             } else {
-                $this->error('[FAIL] mcn.host_token_key is not a valid private key.');
+                $this->error('[FAIL] MCN_PRIVATE_KEY (mcn.host_token_key) is not a valid private key.');
                 $hasFailure = true;
             }
         }

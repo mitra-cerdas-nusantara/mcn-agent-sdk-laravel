@@ -33,16 +33,30 @@ php artisan mcn:install
 php artisan mcn:keys
 ```
 
-Atur variabel lingkungan di `.env`:
+Atur tiga variabel wajib di `.env` (bersama `APP_URL` Laravel yang sudah ada):
 
 ```env
-MCN_ISSUER=https://mcn.example.com
-MCN_AUDIENCE=https://tenant.example.com/mcn/mcp
-MCN_APP_PUBLIC_ID=app_xxx
-MCN_HOST_TOKEN_KEY=/path/to/storage/app/mcn/host_token_private.pem
-MCN_CACHE_STORE=redis
-MCN_GUARD=web
+APP_URL=https://tenant.example.com
+MCN_URL=https://mcn.example.com
+MCN_APP_ID=app_xxx
+MCN_PRIVATE_KEY=/path/to/storage/app/mcn/host_token_private.pem
 ```
+
+## Konfigurasi
+
+| Variabel | Wajib | Default | Keterangan |
+|---|---|---|---|
+| `MCN_URL` | Ya | `""` | URL dasar MCN (harus sama persis dengan `MCN_SDK_ISSUER` di server MCN) |
+| `MCN_APP_ID` | Ya | `""` | Public ID aplikasi yang terdaftar di MCN |
+| `MCN_PRIVATE_KEY` | Ya | `null` | Path berkas PEM atau string PEM kunci privat ES256 untuk host token |
+| `MCN_ENDPOINT_URL` | Tidak | `{APP_URL}/{route_prefix}/mcp` | Override URL endpoint MCP tenant (harus cocok dengan kolom **URL endpoint aplikasi** di MCN) |
+| `MCN_KEY_ID` | Tidak | `default` | Nilai `kid` pada header JWT host token |
+| `MCN_JWKS_URI` | Tidak | `{MCN_URL}/.well-known/mcn-sdk-jwks.json` | Override URL atau path file JWKS (mis. untuk pengujian lokal) |
+| `MCN_GUARD` | Tidak | `null` | Guard autentikasi Laravel untuk `/mcn/token` |
+| `MCN_CACHE_STORE` | Tidak | `null` | Cache store untuk JWKS, anti-replay `jti`, dan idempotency |
+| `MCN_HANDLER_TIMEOUT` | Tidak | `25` | Batas waktu eksekusi tool (detik) |
+| `MCN_MAX_RESULT_BYTES` | Tidak | `102400` | Batas ukuran hasil `tools/call` (byte) |
+| `MCN_ROUTE_PREFIX` | Tidak | `mcn` | Prefix route untuk endpoint `/mcp` dan `/token` |
 
 Verifikasi konfigurasi dengan:
 
