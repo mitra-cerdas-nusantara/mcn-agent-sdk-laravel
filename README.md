@@ -16,12 +16,14 @@ Tambahkan ke `composer.json`:
 {
   "repositories": [
     {
-      "type": "vcs",
+      "type": "git",
       "url": "git@github.com:mitra-cerdas-nusantara/mcn-agent-sdk-laravel.git"
     }
   ]
 }
 ```
+
+Blok ini memakai kunci SSH (deploy key). Bila Anda memakai token GitHub di `auth.json`, ganti `"type": "git"` menjadi `"type": "vcs"`.
 
 ```bash
 composer require mcn/agent-sdk:^0.1
