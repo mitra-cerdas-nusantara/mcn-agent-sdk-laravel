@@ -11,5 +11,6 @@ class Submission extends Model
         'user_id',
         'title',
         'status',
+        'payment_proof',
     ];
 }
