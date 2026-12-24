@@ -6,7 +6,6 @@ Package Laravel untuk menyambungkan aplikasi Anda ke **MCN Agent** lewat protoko
 
 - PHP `>= 8.2`
 - Laravel `11.x`, `12.x`, atau `13.x`
-- Akses baca ke repositori privat `mitra-cerdas-nusantara/mcn-agent-sdk-laravel` (deploy key atau token GitHub di `auth.json` yang diberikan oleh MCN)
 
 ## Pasang
 
@@ -17,13 +16,13 @@ Tambahkan ke `composer.json`:
   "repositories": [
     {
       "type": "git",
-      "url": "git@github.com:mitra-cerdas-nusantara/mcn-agent-sdk-laravel.git"
+      "url": "https://github.com/mitra-cerdas-nusantara/mcn-agent-sdk-laravel.git"
     }
   ]
 }
 ```
 
-Blok ini memakai kunci SSH (deploy key). Bila Anda memakai token GitHub di `auth.json`, ganti `"type": "git"` menjadi `"type": "vcs"`.
+Repositorinya publik, jadi tidak perlu kunci SSH atau token GitHub.
 
 ```bash
 composer require mcn/agent-sdk:^0.1
