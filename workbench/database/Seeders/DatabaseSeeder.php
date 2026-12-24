@@ -3,6 +3,7 @@
 namespace Workbench\Database\Seeders;
 
 use Illuminate\Database\Seeder;
+use Workbench\App\Models\Service;
 use Workbench\App\Models\Submission;
 use Workbench\App\Models\User;
 
@@ -45,5 +46,22 @@ class DatabaseSeeder extends Seeder
             'title' => 'Pengajuan Reimburse Staff 2',
             'status' => 'pending',
         ]);
+
+        Submission::updateOrCreate(['code' => 'KJ-2026-003'], [
+            'user_id' => 'staff-1',
+            'title' => 'Draf tanpa bukti bayar',
+            'status' => 'draft',
+            'payment_proof' => null,
+        ]);
+
+        Submission::updateOrCreate(['code' => 'KJ-2026-004'], [
+            'user_id' => 'staff-1',
+            'title' => 'Draf dengan bukti bayar',
+            'status' => 'draft',
+            'payment_proof' => 'bukti/kj-2026-004.pdf',
+        ]);
+
+        Service::updateOrCreate(['name' => 'Legalisir ijazah'], ['published' => true]);
+        Service::updateOrCreate(['name' => 'Layanan uji coba'], ['published' => false]);
     }
 }
